@@ -111,6 +111,10 @@ const LOCALE = {
   'Map.Title': 'Карта событий. Те же события перечислены в списке под картой',
   'NavigationControl.ZoomIn': 'Приблизить',
   'NavigationControl.ZoomOut': 'Отдалить',
+  'CooperativeGesturesHandler.WindowsHelpText':
+    'Чтобы изменить масштаб, прокручивайте с зажатым Ctrl',
+  'CooperativeGesturesHandler.MacHelpText': 'Чтобы изменить масштаб, прокручивайте с зажатым ⌘',
+  'CooperativeGesturesHandler.MobileHelpText': 'Двигайте карту двумя пальцами',
 };
 
 interface MapCanvasProps {
@@ -149,6 +153,8 @@ export default function MapCanvas({ events, selectedId, onSelect, reduced }: Map
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
+        // Один палец и колесо прокручивают страницу; карта — двумя пальцами или с Ctrl/⌘
+        cooperativeGestures: true,
         locale: LOCALE,
       });
     } catch {
@@ -194,7 +200,7 @@ export default function MapCanvas({ events, selectedId, onSelect, reduced }: Map
 
   return (
     <>
-      <div ref={box} className={styles.map} data-lenis-prevent hidden={failed} />
+      <div ref={box} className={styles.map} hidden={failed} />
       {failed && (
         <p className={styles.note} role="status">
           Карта не загрузилась. Все события перечислены в списке ниже.
