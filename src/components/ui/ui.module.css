@@ -1,0 +1,152 @@
+/* Кнопки — раздел 6.4 мастер-плана */
+.button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  font-family: var(--font-utility);
+  font-size: var(--fs-label);
+  letter-spacing: var(--ls-label);
+  line-height: 1.2;
+  text-transform: uppercase;
+  text-decoration: none;
+  text-align: center;
+  transition:
+    color var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out);
+}
+
+/* Заливка «затекает» слева направо */
+.button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path var(--dur-base) var(--ease-out);
+}
+
+.button:hover:not(:disabled)::before {
+  clip-path: inset(0);
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.98);
+  transition-duration: 80ms;
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.primary,
+.primary:hover {
+  background: var(--c-ivory-100);
+  color: var(--c-black);
+}
+
+.primary::before {
+  background: var(--c-ivory-300);
+}
+
+.secondary {
+  background: transparent;
+  color: var(--c-ivory-100);
+  border-color: rgb(239 232 216 / 35%);
+}
+
+.secondary::before {
+  background: var(--c-ivory-100);
+}
+
+.secondary:hover:not(:disabled) {
+  color: var(--c-black);
+  border-color: rgb(239 232 216 / 80%);
+}
+
+.ghost {
+  min-height: var(--tap-min);
+  padding: 0;
+  color: var(--c-ivory-100);
+}
+
+/* У ghost вместо заливки — подчёркивание, растущее слева направо */
+.ghost::before {
+  inset: auto 0 10px;
+  height: 1px;
+  background: currentcolor;
+}
+
+.ghost:hover {
+  color: var(--c-ivory-100);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Подписи и источники — шрифт Utility */
+.caption {
+  margin: var(--space-3) 0 0;
+  max-width: var(--measure);
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+  color: var(--color-text-meta);
+}
+
+.sourceRef {
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  color: var(--color-text-meta);
+}
+
+.sourceRef cite {
+  font-style: normal;
+}
+
+.sourceRef a {
+  color: var(--color-text-muted);
+}
+
+.sourceLabel {
+  text-transform: uppercase;
+  letter-spacing: var(--ls-label);
+  font-size: var(--fs-label);
+}
+
+/* Архивное изображение */
+.figure {
+  margin: 0;
+}
+
+.figure img {
+  width: 100%;
+  background: var(--color-panel);
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  background: var(--color-panel);
+  border: 1px dashed var(--color-line);
+}
+
+.placeholderText {
+  font-family: var(--font-utility);
+  font-size: var(--fs-label);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--color-text-meta);
+}

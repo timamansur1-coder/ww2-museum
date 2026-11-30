@@ -1,0 +1,88 @@
+/*
+ * Дизайн-токены «Cinematic Museum» (PROJECT_MASTER_PLAN.md, раздел 6).
+ * Брейкпоинты (CSS-переменные нельзя использовать в @media, поэтому — справочно):
+ *   sm 600px · md 900px · lg 1200px · xl 1600px; минимальная ширина макета 360px.
+ */
+:root {
+  /* Цвета */
+  --c-black: #0a0a09;
+  --c-charcoal-900: #151513;
+  --c-charcoal-700: #22211e;
+  --c-charcoal-500: #3a3833;
+  --c-military-700: #2f3826;
+  --c-military-500: #56613f;
+  --c-bordeaux-700: #4a1418;
+  --c-red-600: #8c1c1c; /* только декор и крупный текст */
+  --c-ivory-100: #efe8d8;
+  --c-ivory-300: #c9c1ae;
+  --c-ivory-500: #8f887a; /* подписи, только ≥ 14px */
+
+  /* Семантика */
+  --color-bg: var(--c-black);
+  --color-surface: var(--c-charcoal-900);
+  --color-panel: var(--c-charcoal-700);
+  --color-line: var(--c-charcoal-500);
+  --color-text: var(--c-ivory-100);
+  --color-text-muted: var(--c-ivory-300);
+  --color-text-meta: var(--c-ivory-500);
+  --color-accent: var(--c-military-500);
+  --color-memorial: var(--c-bordeaux-700);
+  --color-focus: var(--c-ivory-100);
+
+  /* Шрифты: локальные woff2 из fonts.css; после них — системные запасные с кириллицей. */
+  --font-display: 'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+  --font-text: 'PT Serif', Georgia, 'Times New Roman', serif;
+  --font-utility: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+
+  --fs-hero: clamp(5rem, 18vw, 18rem);
+  --fs-h1: clamp(2.5rem, 6vw, 5.5rem);
+  --fs-h2: clamp(1.75rem, 3.5vw, 3rem);
+  --fs-h3: clamp(1.25rem, 2vw, 1.75rem);
+  --fs-body: clamp(1.0625rem, 1.1vw, 1.1875rem);
+  --fs-caption: 0.875rem;
+  --fs-label: 0.75rem;
+
+  --lh-text: 1.6;
+  --lh-heading: 1.05;
+  --ls-label: 0.12em;
+  --measure: 68ch;
+
+  /* Отступы: база 4px */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --space-10: 128px;
+  --space-11: 192px;
+  --space-section: clamp(96px, 14vh, 192px);
+  --page-gutter: clamp(16px, 4vw, 64px);
+  --page-max: 1440px;
+
+  /* Формы */
+  --radius-btn: 10px;
+  --radius-panel: 6px;
+  --tap-min: 44px;
+  --header-h: 64px;
+
+  /* Движение */
+  --dur-fast: 160ms;
+  --dur-base: 280ms;
+  --dur-reveal: 600ms;
+  --dur-page: 400ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-film: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-reveal: 0ms;
+    --dur-page: 0ms;
+  }
+}

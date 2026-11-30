@@ -1,0 +1,8 @@
+dist
+coverage
+package-lock.json
+# Документы владельца: не переформатирую без отдельного решения
+PROJECT_MASTER_PLAN.md
+DEVELOPMENT_ROADMAP.md
+# Кэш дизайн-хука Claude Code (не код проекта)
+.impeccable

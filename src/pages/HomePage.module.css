@@ -1,0 +1,91 @@
+/* Hero «кинозал»: леттербокс, зерно, виньетка, крупные титры */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-items: end;
+  min-height: calc(100svh - var(--header-h));
+  border-block: var(--space-6) solid var(--c-black);
+  background: var(--color-surface);
+}
+
+/* Виньетка: затемнение к краям кадра */
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, transparent 50%, rgb(10 10 9 / 70%) 100%);
+}
+
+.hero > canvas {
+  z-index: -2;
+}
+
+.content {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-section) var(--page-gutter) var(--space-8);
+}
+
+.title {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  text-transform: none;
+  font-size: inherit;
+}
+
+.kicker {
+  font-size: var(--fs-h3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.years {
+  display: flex;
+  flex-direction: column;
+  font-size: clamp(5rem, 34vw, 10rem);
+  font-weight: 500;
+  line-height: 0.88;
+  letter-spacing: -0.01em;
+  color: var(--c-ivory-100);
+}
+
+.yearLine {
+  display: block;
+  white-space: nowrap;
+}
+
+.prologue {
+  margin-top: var(--space-6);
+  color: var(--color-text-muted);
+}
+
+.prologue p {
+  margin: 0;
+}
+
+.entrances {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+@media (min-width: 600px) {
+  .years {
+    flex-direction: row;
+    font-size: var(--fs-hero);
+  }
+}
+
+@media (min-width: 900px) {
+  .content {
+    padding-bottom: var(--space-9);
+  }
+}
