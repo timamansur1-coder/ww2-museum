@@ -19,7 +19,7 @@
   font-family: var(--font-utility);
   font-size: var(--fs-label);
   letter-spacing: var(--ls-label);
-  color: var(--color-accent);
+  color: var(--color-text-meta); /* военно-зелёный на чёрном не даёт контраста 4.5:1 */
 }
 
 .chapterBody {
@@ -29,6 +29,7 @@
 
 /* Оглавление: на мобильных — компактная строка с прокруткой, на десктопе — липкий столбец */
 .chapterNav {
+  position: relative; /* скрытые названия пунктов остаются внутри прокручиваемой строки */
   overflow-x: auto;
   border-block: 1px solid var(--color-line);
   font-family: var(--font-utility);
@@ -72,9 +73,14 @@
 }
 
 @media (max-width: 599px) {
-  /* На узком экране — только номера, кроме активной главы */
+  /* На узком экране — только номера, кроме активной главы; название остаётся для скринридера */
   .navLink:not([aria-current]) .navTitle {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -221,4 +227,13 @@
 
 .timelineText > :last-child {
   margin-bottom: 0;
+}
+
+.timelineEmpty {
+  max-width: var(--measure);
+  margin: 0;
+  padding: var(--space-4) 0 var(--space-4) var(--space-5);
+  border-left: 1px dashed var(--color-line);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
 }

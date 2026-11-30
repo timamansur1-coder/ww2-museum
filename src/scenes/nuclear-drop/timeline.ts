@@ -1,4 +1,5 @@
-import { gsap } from 'gsap';
+import { revealOnFocus } from '../../features/motion/revealOnFocus';
+import { sceneTimeline, spanOn } from '../../features/motion/sceneTimeline';
 import type Lenis from 'lenis';
 import type { RefObject } from 'react';
 
@@ -15,8 +16,6 @@ export const NUCLEAR_DROP_ID = 'nuclear-drop';
 /** Пик вспышки: не «слепит» и не мигает (WCAG 2.3.1, CONTENT_GUIDE 6.2) */
 export const FLASH_PEAK = 0.5;
 
-const part = (name: string) => `[data-part="${name}"]`;
-
 /**
  * Один мастер-таймлайн сцены = один ScrollTrigger (план, 4.6 п. 2).
  * Длина таймлайна — 100 единиц, позиции твинов — проценты прогресса сцены.
@@ -25,30 +24,13 @@ const part = (name: string) => `[data-part="${name}"]`;
  * Должна вызываться внутри gsap.context(scope): строковые селекторы ищут только в своей сцене.
  */
 export function buildNuclearDrop(scope: HTMLElement, lenis: RefObject<Lenis | null>) {
-  const tl = gsap.timeline({
-    defaults: { ease: 'none' },
-    scrollTrigger: {
-      id: NUCLEAR_DROP_ID,
-      trigger: scope,
-      start: 'top top',
-      end: () => `+=${window.innerWidth >= 900 ? 300 : 180}%`,
-      pin: true,
-      scrub: 1, // сглаживание: даже рывок колесом не даёт частого мигания вспышки
-      invalidateOnRefresh: true,
-    },
-  });
-
-  const span = (
-    target: string,
-    from: gsap.TweenVars,
-    to: gsap.TweenVars,
-    start: number,
-    end: number,
-    first = true,
-  ) =>
-    tl.fromTo(part(target), from, { ...to, duration: end - start, immediateRender: first }, start);
-
-  for (const [label, at] of Object.entries(NUCLEAR_DROP_LABELS)) tl.addLabel(label, at);
+  const tl = sceneTimeline(
+    NUCLEAR_DROP_ID,
+    scope,
+    { desktop: 300, mobile: 180 },
+    NUCLEAR_DROP_LABELS,
+  );
+  const span = spanOn(tl);
 
   // 1. plane-in (0–25): чертёжная сетка и силуэт самолёта
   span('grid', { opacity: 0 }, { opacity: 1 }, 0, 15);
@@ -100,13 +82,5 @@ export function buildNuclearDrop(scope: HTMLElement, lenis: RefObject<Lenis | nu
   span('caption', { opacity: 0, y: 24 }, { opacity: 1, y: 0 }, 92, 100);
 
   // Кнопка титра невидима до конца сцены: при фокусе с клавиатуры прокручиваем к титру
-  const caption = scope.querySelector(part('caption'));
-  const showCaption = () => {
-    const end = tl.scrollTrigger?.end;
-    if (end === undefined) return;
-    if (lenis.current) lenis.current.scrollTo(end, { immediate: true });
-    else window.scrollTo(0, end);
-  };
-  caption?.addEventListener('focusin', showCaption);
-  return () => caption?.removeEventListener('focusin', showCaption);
+  return revealOnFocus(scope.querySelector('[data-part="caption"]'), tl, lenis);
 }

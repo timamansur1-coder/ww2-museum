@@ -67,8 +67,9 @@ describe('NameWall', () => {
   });
 
   it('пустой список — пояснение вместо пустого места', () => {
-    render(<NameWall label="Имена" names={[]} source={source} />);
+    render(<NameWall label="Имена" names={[]} />);
     expect(screen.queryByRole('list')).toBeNull();
-    expect(screen.getByText('Имена пока не внесены.')).toBeTruthy();
+    expect(screen.getByText(/Имена пока не внесены/)).toBeTruthy();
+    expect(screen.queryByText(/Источник/)).toBeNull();
   });
 });

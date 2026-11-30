@@ -21,6 +21,13 @@ interface TimelineMiniProps {
 
 /** Компактная вертикальная хронология (зал «Ядерный проект»). */
 export function TimelineMini({ label, items }: TimelineMiniProps) {
+  if (items.length === 0) {
+    return (
+      <p className={styles.timelineEmpty} role="note" aria-label={label}>
+        События хронологии ещё не опубликованы: они появятся после проверки по источникам.
+      </p>
+    );
+  }
   return (
     <ol aria-label={label} className={styles.timeline}>
       {items.map((item) => (

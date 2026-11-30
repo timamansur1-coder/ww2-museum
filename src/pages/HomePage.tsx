@@ -1,6 +1,11 @@
+import { HallsStrip } from '../components/home/HallsStrip';
 import { Button } from '../components/ui/Button';
 import { FilmGrain } from '../features/motion/FilmGrain';
 import { SceneBoundary } from '../features/motion/SceneBoundary';
+import {
+  DecisiveBattlesFallback,
+  DecisiveBattlesScene,
+} from '../scenes/decisive-battles/DecisiveBattlesScene';
 import { NuclearDropFallback, NuclearDropScene } from '../scenes/nuclear-drop/NuclearDropScene';
 import styles from './HomePage.module.css';
 
@@ -44,6 +49,10 @@ export default function HomePage() {
       <SceneBoundary fallback={<NuclearDropFallback />}>
         <NuclearDropScene />
       </SceneBoundary>
+      <SceneBoundary fallback={<DecisiveBattlesFallback />}>
+        <DecisiveBattlesScene />
+      </SceneBoundary>
+      <HallsStrip />
     </>
   );
 }

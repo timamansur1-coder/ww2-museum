@@ -9,13 +9,18 @@ export interface NameWallEntry {
   years?: string;
 }
 
-interface NameWallProps {
+/** Нет источника — нет имён: источник обязателен для непустого списка и не нужен для пустого. */
+type NameWallProps = {
   /** Доступное имя списка, например «Имена погибших уроженцев …» */
   label: string;
-  names: readonly NameWallEntry[];
-  /** Откуда взят список (Книга памяти, база данных и т. п.) */
-  source: Source;
-}
+} & (
+  | { names: readonly []; source?: undefined }
+  | {
+      names: readonly [NameWallEntry, ...NameWallEntry[]];
+      /** Откуда взят список (Книга памяти, база данных и т. п.) */
+      source: Source;
+    }
+);
 
 /** Стена памяти: обычный список имён, без эффектов. */
 export function NameWall({ label, names, source }: NameWallProps) {
@@ -31,9 +36,11 @@ export function NameWall({ label, names, source }: NameWallProps) {
           ))}
         </ul>
       ) : (
-        <p className={styles.empty}>Имена пока не внесены.</p>
+        <p className={styles.empty}>
+          Имена пока не внесены: стена заполняется только по проверенным источникам.
+        </p>
       )}
-      <SourceRef source={source} />
+      {source && <SourceRef source={source} />}
     </div>
   );
 }
