@@ -10,6 +10,10 @@ export const REFRESH_DEBOUNCE_MS = 100;
 
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
+// Загрузка .woff2 меняет высоту текста и сдвигает пины: один пересчёт после шрифтов (план, 4.6 п. 10).
+// В jsdom FontFaceSet нет — отсюда ?.
+void document.fonts?.ready.then(() => scheduleRefresh());
+
 /**
  * Один общий ScrollTrigger.refresh() после того, как сцены перестали монтироваться (план, 4.6 п. 4, 10).
  * Перед ним каждому триггеру внутри сцены выставляется refreshPriority по её месту на странице.
@@ -44,7 +48,8 @@ interface SceneOptions {
 export function useScene(
   id: string,
   scope: RefObject<HTMLElement | null>,
-  build: (self: gsap.Context) => void,
+  /** Может вернуть функцию очистки (слушатели и т. п.) — она вызовется при revert() */
+  build: (self: gsap.Context) => (() => void) | undefined,
   { order }: SceneOptions = {},
 ): void {
   const { reduced } = useMotion();
@@ -59,13 +64,21 @@ export function useScene(
       order === undefined ? { id, element } : { id, element, order },
     );
     const ctx = gsap.context(() => {}, element);
-    try {
-      ctx.add(() => runBuild(ctx));
-    } catch (error) {
+    // Ошибку ловим внутри: если она вылетит из ctx.add, GSAP не восстановит свой текущий
+    // контекст, и чужие твины начнут записываться в эту (уже откатанную) сцену.
+    let failure: { error: unknown } | undefined;
+    ctx.add(() => {
+      try {
+        return runBuild(ctx);
+      } catch (error) {
+        failure = { error };
+      }
+    });
+    if (failure) {
       // Откатываем то, что build успела создать, и отдаём ошибку в SceneBoundary
       ctx.revert();
       unregister();
-      throw error;
+      throw failure.error;
     }
     scheduleRefresh();
 

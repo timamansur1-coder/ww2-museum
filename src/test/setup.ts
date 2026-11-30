@@ -28,3 +28,6 @@ if (typeof globalThis.ResizeObserver !== 'function') {
 
 // jsdom не умеет Canvas и пишет «Not implemented» в консоль. Без контекста FilmGrain просто не рисует.
 HTMLCanvasElement.prototype.getContext = () => null;
+
+// jsdom не умеет прокрутку и пишет «Not implemented»; её вызывает пин ScrollTrigger в сценах.
+window.scrollTo = () => {};

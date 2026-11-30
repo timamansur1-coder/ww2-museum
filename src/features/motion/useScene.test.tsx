@@ -117,5 +117,21 @@ describe('useScene', () => {
     expect(container.querySelector('[data-testid="broken"]')).toBeNull();
     expect(ScrollTrigger.getAll()).toEqual([]);
     expect(getScenes()).toEqual([]);
+    // GSAP не остался «внутри» упавшей сцены: новые твины не попадут в откатанный контекст
+    const core = gsap.core as unknown as { context: () => unknown };
+    expect(core.context()).toBeFalsy();
+  });
+
+  it('функция очистки, которую вернула build, вызывается при размонтировании', () => {
+    const cleanup = vi.fn();
+    function WithCleanup() {
+      const ref = useRef<HTMLDivElement>(null);
+      useScene('c', ref, () => cleanup);
+      return <div ref={ref} />;
+    }
+    const { unmount } = render(<WithCleanup />);
+    expect(cleanup).not.toHaveBeenCalled();
+    unmount();
+    expect(cleanup).toHaveBeenCalledTimes(1);
   });
 });
