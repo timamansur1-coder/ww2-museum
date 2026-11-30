@@ -1,0 +1,32 @@
+/* Картографический стол: холст MapLibre в рамке зала */
+.map {
+  height: clamp(320px, 62vh, 640px);
+}
+
+.map :global(.maplibregl-ctrl-group) {
+  background: var(--color-panel);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+
+.map :global(.maplibregl-ctrl-group button) {
+  width: var(--tap-min);
+  height: var(--tap-min);
+}
+
+.map :global(.maplibregl-ctrl-group button + button) {
+  border-top-color: var(--color-line);
+}
+
+/* Значки кнопок MapLibre тёмные: инвертируем под угольный фон */
+.map :global(.maplibregl-ctrl-icon) {
+  filter: invert(1);
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-6);
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}

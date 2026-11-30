@@ -6,3 +6,5 @@ PROJECT_MASTER_PLAN.md
 DEVELOPMENT_ROADMAP.md
 # Кэш дизайн-хука Claude Code (не код проекта)
 .impeccable
+# Сторонние данные (Natural Earth): храним байт-в-байт как скачаны
+public/map/*.geojson
