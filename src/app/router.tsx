@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react';
-import { Outlet, useMatches, type RouteObject } from 'react-router';
+import { Navigate, Outlet, useLocation, useMatches, type RouteObject } from 'react-router';
 import { PageShell, type HallTheme } from '../components/layout/PageShell';
 import HomePage from '../pages/HomePage';
 import NotFoundPage from '../pages/NotFoundPage';
@@ -11,7 +11,7 @@ const HolocaustPage = lazy(() => import('../pages/HolocaustPage'));
 const KyrgyzstanPage = lazy(() => import('../pages/KyrgyzstanPage'));
 const MapPage = lazy(() => import('../pages/MapPage'));
 const TimelinePage = lazy(() => import('../pages/TimelinePage'));
-const SourcesPage = lazy(() => import('../pages/SourcesPage'));
+const ArchivePage = lazy(() => import('../pages/ArchivePage'));
 
 interface RouteHandle {
   theme: HallTheme;
@@ -35,6 +35,12 @@ function RootLayout() {
   );
 }
 
+/** Старый адрес /sources: ссылки продолжают работать, query и якорь сохраняются. */
+function LegacySourcesRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/archive', search, hash }} replace />;
+}
+
 const hall = (path: string, theme: HallTheme, Page: ComponentType): RouteObject => ({
   path,
   element: <Page />,
@@ -53,7 +59,8 @@ export const routes: RouteObject[] = [
       hall('kyrgyzstan', 'kyrgyzstan', KyrgyzstanPage),
       hall('map', 'map', MapPage),
       hall('timeline', 'timeline', TimelinePage),
-      hall('sources', 'sources', SourcesPage),
+      hall('archive', 'archive', ArchivePage),
+      { path: 'sources', element: <LegacySourcesRedirect /> },
       { path: '*', element: <NotFoundPage />, handle: { theme: 'home' } satisfies RouteHandle },
     ],
   },

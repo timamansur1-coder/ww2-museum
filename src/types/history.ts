@@ -11,7 +11,19 @@ export interface Source {
   title: string;
   publisher: string;
   url?: string;
-  kind: 'archive' | 'museum' | 'encyclopedia' | 'book' | 'database' | 'document';
+  kind:
+    | 'archive'
+    | 'museum'
+    | 'encyclopedia'
+    | 'book'
+    | 'database'
+    | 'document'
+    | 'memoir'
+    | 'official-report';
+  /** Архивный шифр (фонд, опись, дело) или выходные данные издания */
+  reference?: string;
+  /** Условия использования документа или его копии */
+  license?: string;
   /** ISO-дата (YYYY-MM-DD) последней проверки ссылки */
   accessedAt: string;
 }

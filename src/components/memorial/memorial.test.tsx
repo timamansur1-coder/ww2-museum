@@ -1,8 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { render as rtlRender, screen, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { Source } from '../../types/history';
 import { HeroCard } from './HeroCard';
 import { NameWall } from './NameWall';
+
+// SourceRef — внутренняя ссылка (Link), ей нужен роутер
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 // Служебные записи: не исторические источники и не реальные люди.
 const source: Source = {

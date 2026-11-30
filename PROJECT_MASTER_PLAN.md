@@ -314,7 +314,7 @@ ww2-digital-museum/
 | `/kyrgyzstan` | Кыргызстан в годы войны | lazy |
 | `/map?theater=europe&date=1941-06-22` | Интерактивная карта | lazy (+ MapLibre чанк) |
 | `/timeline` | Хронология | lazy |
-| `/sources` | Архив и источники | lazy |
+| `/archive` | Архив и источники (`/sources` — редирект на `/archive` с сохранением query и якоря, для обратной совместимости) | lazy |
 | `*` | 404 | основной чанк |
 
 - Для Vercel: `vercel.json` с rewrite всех путей на `index.html`.
@@ -542,7 +542,9 @@ I Открытие деления ядра · II Письмо Эйнштейна
 ### 5.7 Хронология `/timeline`
 Вертикальная плёнка в перспективе, кадры 1939 → 1945, разделители годов, активный кадр увеличивается и показывает описание.
 
-### 5.8 Архив и источники `/sources`
+### 5.8 Архив и источники `/archive`
+
+Старый адрес `/sources` оставлен как редирект на `/archive` для обратной совместимости.
 Реестр источников по залам, атрибуция всех изображений, поиск.
 
 ---
@@ -692,7 +694,7 @@ D1-01 → D1-02 → D1-03 → (D1-04 ∥ D1-08) → D1-05 → D1-06 → D1-07 �
 - Lenis отключён при reduced motion и на время открытых диалогов.
 
 ### 7.5 Создаваемые страницы и компоненты
-Страницы-каркасы: `/`, `/war`, `/nuclear`, `/holocaust`, `/kyrgyzstan`, `/map`, `/timeline`, `/sources`, 404.
+Страницы-каркасы: `/`, `/war`, `/nuclear`, `/holocaust`, `/kyrgyzstan`, `/map`, `/timeline`, `/archive`, 404.
 Компоненты: `App`, `Router`, `PageShell`, `Header`, `Nav`, `Footer`, `SkipLink`, `ErrorBoundary`, `MotionProvider`, `useScene`, `Button`, `Link`, `Figure`, `Caption`, `SourceRef`, `HeroFilm`, `FilmGrain`.
 
 ### 7.6 Необходимые ресурсы
@@ -843,7 +845,7 @@ D3-06 → D3-07 → D3-08 → D3-09 → D3-10 → D3-11 → D3-01 → D3-02 → 
 - Хронология: контейнер с `perspective: 1200px`, плёнка `rotateX(18deg)`, кадры движутся `y` по scrub; активный кадр — `scale(1.15)` и повышенная яркость; разделители годов — крупные цифры Display-шрифтом.
 
 ### 9.5 Создаваемые страницы и компоненты
-Страницы: `/map`, `/timeline`, `/sources`.
+Страницы: `/map`, `/timeline`, `/archive`.
 Компоненты: `MapView`, `ControlLayer`, `FrontLine`, `DateStepper`, `TheaterSwitch`, `MapLegend`, `EventCard`, `EventConnector`, `EventList`, `FilmStrip`, `FilmFrame`, `YearDivider`, `SourcesIndex`, `MediaCredits`.
 
 ### 9.6 Необходимые ресурсы

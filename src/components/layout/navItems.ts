@@ -6,5 +6,5 @@ export const NAV_ITEMS = [
   { href: '/kyrgyzstan', label: 'Кыргызстан' },
   { href: '/map', label: 'Карта' },
   { href: '/timeline', label: 'Хронология' },
-  { href: '/sources', label: 'Архив и источники' },
+  { href: '/archive', label: 'Архив и источники' },
 ] as const;
