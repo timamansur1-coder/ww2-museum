@@ -7,14 +7,15 @@ export const DECISIVE_BATTLES_ID = 'decisive-battles';
 
 /**
  * Кампании в хронологическом порядке по дате начала (решение владельца при закрытии Дня 2).
- * На экране только названия: даты не выводятся, пока не привязаны к источнику.
+ * Даты и тезис берутся из события реестра (eventId) — только опубликованного (verified).
+ * id — якорь в главе зала «Война»: /war#campaign-<id>.
  */
 export const CAMPAIGNS = [
-  'Битва за Москву',
-  'Битва за Мидуэй',
-  'Сталинградская битва',
-  'Курская битва',
-  'Высадка в Нормандии',
+  { id: 'moscow', name: 'Битва за Москву', eventId: 'battle-of-moscow' },
+  { id: 'midway', name: 'Битва за Мидуэй', eventId: 'battle-of-midway' },
+  { id: 'stalingrad', name: 'Сталинградская битва', eventId: 'battle-of-stalingrad' },
+  { id: 'kursk', name: 'Курская битва', eventId: 'battle-of-kursk' },
+  { id: 'normandy', name: 'Высадка в Нормандии', eventId: 'normandy-landings' },
 ] as const;
 
 const SLIDE_START = 12;
@@ -60,10 +61,20 @@ export function buildDecisiveBattles(scope: HTMLElement, lenis: RefObject<Lenis 
   // Вход: титр «Решающие сражения» уходит, когда начинается первая кампания
   span('title', { opacity: 1, y: 0 }, { opacity: 0, y: -24 }, 8, 12);
 
-  // Кампании: плавная смена подписей (перекрёстное затухание)
+  // Кампании: плавная смена подписей и графики (у каждой кампании своя группа art-i во всех слоях)
+  const cleanups: (() => void)[] = [];
   CAMPAIGNS.forEach((_, i) => {
     const start = SLIDE_START + i * SLIDE_LENGTH;
     span(`slide-${i}`, { opacity: 0, y: 24 }, { opacity: 1, y: 0 }, start, start + 3);
+    if (i > 0) span(`art-${i}`, { opacity: 0 }, { opacity: 1 }, start, start + 3);
+    if (i < CAMPAIGNS.length - 1) {
+      // Первый твин art-0 — затухание: он же рисует её видимой с начала сцены
+      span(`art-${i}`, { opacity: 1 }, { opacity: 0 }, start + 13, start + 16, i === 0);
+    }
+    // Ссылка в главу зала: фокус с клавиатуры прокручивает к середине окна этой кампании
+    cleanups.push(
+      revealOnFocus(scope.querySelector(`[data-part="slide-${i}"] a`), tl, lenis, start + 8),
+    );
     if (i < CAMPAIGNS.length - 1) {
       span(
         `slide-${i}`,
@@ -85,5 +96,6 @@ export function buildDecisiveBattles(scope: HTMLElement, lenis: RefObject<Lenis 
   // Выход: ссылка в зал «Война»
   span('cta', { opacity: 0, y: 16 }, { opacity: 1, y: 0 }, 92, 100);
 
-  return revealOnFocus(scope.querySelector('[data-part="cta"]'), tl, lenis);
+  cleanups.push(revealOnFocus(scope.querySelector('[data-part="cta"]'), tl, lenis));
+  return () => cleanups.forEach((off) => off());
 }

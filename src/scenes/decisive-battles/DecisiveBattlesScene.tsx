@@ -1,15 +1,23 @@
 import { useId, useRef, type Ref } from 'react';
+import { Link } from 'react-router';
 import { Button } from '../../components/ui/Button';
+import { campaignEvents } from '../../data/campaigns';
 import { useMotion } from '../../features/motion/MotionProvider';
 import { useScene } from '../../features/motion/useScene';
-import { ForegroundArt, InfantryArt, RidgeArt, SkyArt, VehiclesArt } from './art';
+import { formatDateRange } from '../../utils/formatDate';
+import { ArtDefs, ForegroundArt, InfantryArt, RidgeArt, SkyArt, VehiclesArt } from './art';
 import styles from './DecisiveBattlesScene.module.css';
 import { buildDecisiveBattles, CAMPAIGNS, DECISIVE_BATTLES_ID } from './timeline';
+
+// События кампаний; в production — только проверенные (как selectPublished)
+const PUBLISHED = new Map(
+  campaignEvents.filter((e) => !import.meta.env.PROD || e.verified).map((e) => [e.id, e]),
+);
 
 const TEXT = {
   title: 'Решающие сражения',
   description:
-    'Сцена-заставка главы о решающих сражениях: условные силуэты неба с самолётами, гряды, техники, пехоты и укреплений переднего плана, по которым сменяются названия пяти кампаний. Изображение символическое, без сцен ранений и гибели.',
+    'Сцена-заставка главы о решающих сражениях в манере гравюры. У каждой из пяти кампаний свой кадр: заснеженный лес, противотанковые ежи и танки под Москвой; авианосцы и пикирующие бомбардировщики у Мидуэя; заводские руины и разбитый мост в Сталинграде; орудия, окопы и танковый клин под Курском; десантные катера, аэростаты и береговые заграждения в Нормандии. Изображение символическое, без сцен ранений и гибели.',
   more: 'Подробнее — в главе IV «Решающие сражения» зала «Война 1939–1945».',
   cta: 'Перейти в зал «Война 1939–1945»',
 };
@@ -31,6 +39,7 @@ function DecisiveBattlesFrame({ variant, ref }: FrameProps) {
       data-variant={variant}
     >
       <p className="visually-hidden">{TEXT.description}</p>
+      <ArtDefs />
       <div className={styles.stage} aria-hidden="true">
         <div className={styles.sky} data-part="sky">
           <SkyArt className={styles.svg} />
@@ -55,14 +64,32 @@ function DecisiveBattlesFrame({ variant, ref }: FrameProps) {
           {TEXT.title}
         </h2>
         <ol className={styles.slides} aria-label="Кампании">
-          {CAMPAIGNS.map((name, i) => (
-            <li key={name} className={styles.slide} data-part={`slide-${i}`}>
-              <span className={styles.slideNumber}>
-                Кампания {i + 1} из {CAMPAIGNS.length}
-              </span>
-              <span className={styles.campaign}>{name}</span>
-            </li>
-          ))}
+          {CAMPAIGNS.map((c, i) => {
+            const event = PUBLISHED.get(c.eventId);
+            return (
+              <li key={c.id} className={styles.slide} data-part={`slide-${i}`}>
+                <span className={styles.slideNumber}>
+                  Кампания {i + 1} из {CAMPAIGNS.length}
+                </span>
+                <span className={styles.campaign}>{c.name}</span>
+                {event && (
+                  <>
+                    <span className={styles.dates}>
+                      {formatDateRange(event.date, event.endDate)}
+                    </span>
+                    <span className={styles.thesis}>{event.summary}</span>
+                  </>
+                )}
+                <Link
+                  className={styles.chapterLink}
+                  to={`/war#campaign-${c.id}`}
+                  aria-label={`${c.name}: подробнее в зале «Война»`}
+                >
+                  Подробнее в зале «Война»
+                </Link>
+              </li>
+            );
+          })}
         </ol>
         <div className={styles.cta} data-part="cta">
           <p className={styles.more}>{TEXT.more}</p>

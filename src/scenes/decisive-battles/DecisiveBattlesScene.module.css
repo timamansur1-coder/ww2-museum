@@ -64,26 +64,65 @@
   height: 75%;
 }
 
+/* color — для штрихов (конечности, балки, тросы): тот же тон, что и заливка слоя */
 .ridge {
   fill: #2a3022;
+  color: #2a3022;
 }
 
 .vehicles {
   fill: var(--c-charcoal-700);
+  color: var(--c-charcoal-700);
 }
 
 .infantry {
   fill: var(--c-charcoal-900);
+  color: var(--c-charcoal-900);
 }
 
 .foreground {
   fill: var(--c-black);
+  color: var(--c-black);
 }
 
-.foreground [data-line] {
+.sky {
+  color: rgb(10 10 9 / 55%);
+}
+
+/* Приёмы гравюры: тонкие линии и световые канты по краю силуэтов */
+.stage [data-line] {
   fill: none;
   stroke: var(--c-charcoal-500);
   stroke-width: 1.5;
+}
+
+.stage [data-edge] {
+  fill: none;
+  stroke: var(--c-ivory-300);
+  stroke-opacity: 0.35;
+  stroke-width: 0.8;
+}
+
+.stage [data-smoke] {
+  fill: none;
+  stroke: var(--c-ivory-500);
+  stroke-opacity: 0.18;
+  stroke-width: 26;
+  stroke-linecap: round;
+}
+
+.stage [data-snow] {
+  fill: var(--c-ivory-100);
+  fill-opacity: 0.35;
+}
+
+.stage [data-snowfield] {
+  fill: #2b2a26;
+}
+
+/* Статичный кадр (reduced motion, fallback): графика первой кампании */
+.static [data-part^='art-']:not([data-part='art-0']) {
+  display: none;
 }
 
 .flash {
@@ -180,4 +219,23 @@
 
 .static .slides {
   gap: var(--space-5);
+}
+
+.dates {
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  letter-spacing: var(--ls-label);
+  color: var(--color-text);
+}
+
+.thesis {
+  max-width: 36rem;
+  color: var(--color-text-muted);
+}
+
+.chapterLink {
+  justify-self: start;
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
 }

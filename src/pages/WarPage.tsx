@@ -1,4 +1,39 @@
+import { SourceRef } from '../components/ui/SourceRef';
+import { content } from '../data';
+import { useHashScroll } from '../features/motion/useHashScroll';
+import { CAMPAIGNS } from '../scenes/decisive-battles/timeline';
+import { selectPublished } from '../utils/contentSelectors';
+import { formatDateRange } from '../utils/formatDate';
 import { HallLayout, type HallChapter } from './HallLayout';
+import styles from './WarPage.module.css';
+
+const PUBLISHED = selectPublished(content);
+
+/** Пять кампаний сцены на главной: якоря /war#campaign-<id>; даты и тезис — из проверенных событий. */
+const campaignList = (
+  <ol className={styles.campaigns}>
+    {CAMPAIGNS.map((c) => {
+      const event = PUBLISHED.events.find((e) => e.id === c.eventId);
+      return (
+        <li key={c.id} id={`campaign-${c.id}`} className={styles.campaign}>
+          <h3 className={styles.name}>{c.name}</h3>
+          {event ? (
+            <>
+              <p className={styles.dates}>{formatDateRange(event.date, event.endDate)}</p>
+              <p>{event.summary}</p>
+              {event.sources.map((id) => {
+                const source = PUBLISHED.sources.find((s) => s.id === id);
+                return source && <SourceRef key={id} source={source} />;
+              })}
+            </>
+          ) : (
+            <p className={styles.pending}>Материалы о кампании проходят проверку по источникам.</p>
+          )}
+        </li>
+      );
+    })}
+  </ol>
+);
 
 // Структура зала — PROJECT_MASTER_PLAN.md, 5.2. Аннотации описывают устройство глав, не историю.
 const CHAPTERS: HallChapter[] = [
@@ -23,6 +58,7 @@ const CHAPTERS: HallChapter[] = [
     title: 'Решающие сражения',
     summary:
       'Кампании, о которых рассказывает сцена на главной странице, — подробно и с источниками.',
+    content: campaignList,
   },
   {
     id: 'people',
@@ -42,6 +78,7 @@ const CHAPTERS: HallChapter[] = [
 ];
 
 export default function WarPage() {
+  useHashScroll();
   return (
     <HallLayout
       title="Война 1939–1945: основное"

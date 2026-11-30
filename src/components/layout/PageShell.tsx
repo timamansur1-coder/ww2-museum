@@ -5,7 +5,15 @@ import { SkipLink } from './SkipLink';
 import styles from './layout.module.css';
 
 export type HallTheme =
-  'home' | 'war' | 'nuclear' | 'holocaust' | 'kyrgyzstan' | 'map' | 'timeline' | 'archive';
+  | 'home'
+  | 'war'
+  | 'nuclear'
+  | 'holocaust'
+  | 'kyrgyzstan'
+  | 'map'
+  | 'timeline'
+  | 'figures'
+  | 'archive';
 
 const MAIN_ID = 'main';
 
