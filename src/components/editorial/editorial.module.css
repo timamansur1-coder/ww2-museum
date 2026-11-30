@@ -1,0 +1,239 @@
+/* Редакционные компоненты залов (план, 6.6–6.7): атлас и редакция, без украшательства */
+
+/* Глава */
+.chapter {
+  padding-block: var(--space-section) 0;
+  scroll-margin-top: calc(var(--header-h) + var(--space-5));
+}
+
+.chapterTitle {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 22ch;
+  margin-bottom: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+}
+
+.chapterNumber {
+  font-family: var(--font-utility);
+  font-size: var(--fs-label);
+  letter-spacing: var(--ls-label);
+  color: var(--color-text-meta); /* военно-зелёный на чёрном не даёт контраста 4.5:1 */
+}
+
+.chapterBody {
+  display: grid;
+  gap: var(--space-6);
+}
+
+/* Оглавление: на мобильных — компактная строка с прокруткой, на десктопе — липкий столбец */
+.chapterNav {
+  position: relative; /* скрытые названия пунктов остаются внутри прокручиваемой строки */
+  overflow-x: auto;
+  border-block: 1px solid var(--color-line);
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+}
+
+.navList {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-meta);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out);
+}
+
+.navLink:hover,
+.navLink[aria-current] {
+  color: var(--color-text);
+}
+
+.navLink[aria-current] {
+  border-color: var(--color-accent);
+}
+
+.navNumber {
+  min-width: 3ch;
+  letter-spacing: var(--ls-label);
+}
+
+@media (max-width: 599px) {
+  /* На узком экране — только номера, кроме активной главы; название остаётся для скринридера */
+  .navLink:not([aria-current]) .navTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 900px) {
+  .chapterNav {
+    position: sticky;
+    top: calc(var(--header-h) + var(--space-5));
+    overflow: visible;
+    border-block: 0;
+    border-left: 1px solid var(--color-line);
+  }
+
+  .navList {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .navLink {
+    min-height: var(--tap-min);
+    padding-left: var(--space-4);
+    margin-left: -1px;
+    border-bottom: 0;
+    border-left: 2px solid transparent;
+    white-space: normal;
+  }
+}
+
+/* Врезка факта */
+.factBox {
+  max-width: var(--measure);
+  padding: var(--space-5) var(--space-6);
+  border-left: 2px solid var(--color-accent);
+  background: var(--color-surface);
+}
+
+.factFigure {
+  margin: var(--space-2) 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
+  line-height: var(--lh-heading);
+  color: var(--color-text);
+}
+
+.factText > :last-child {
+  margin-bottom: 0;
+}
+
+.factNote {
+  margin: var(--space-4) 0 0;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.factNoteLabel {
+  font-family: var(--font-utility);
+  font-size: var(--fs-label);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+}
+
+.sourceList {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--color-line);
+  list-style: none;
+}
+
+/* Цитата */
+.quote {
+  max-width: var(--measure);
+  margin: 0;
+}
+
+.quoteText {
+  margin: 0;
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--color-text-meta);
+  font-size: var(--fs-h3);
+  font-style: italic;
+  line-height: 1.45;
+}
+
+.quoteText > :last-child {
+  margin-bottom: 0;
+}
+
+.quoteCaption {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+  padding-left: var(--space-5);
+}
+
+.quoteAuthor {
+  font-family: var(--font-utility);
+  color: var(--color-text-muted);
+}
+
+/* Мини-хронология: вертикальная линия с отметками */
+.timeline {
+  max-width: var(--measure);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-left: 1px solid var(--color-line);
+}
+
+.timelineItem {
+  position: relative;
+  padding: 0 0 var(--space-6) var(--space-5);
+}
+
+.timelineItem::before {
+  content: '';
+  position: absolute;
+  top: 0.55em;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-text-muted);
+}
+
+.timelineDate {
+  font-family: var(--font-utility);
+  font-size: var(--fs-label);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.timelineTitle {
+  margin: var(--space-1) 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  line-height: var(--lh-heading);
+}
+
+.timelineText {
+  margin-bottom: var(--space-2);
+}
+
+.timelineText > :last-child {
+  margin-bottom: 0;
+}
+
+.timelineEmpty {
+  max-width: var(--measure);
+  margin: 0;
+  padding: var(--space-4) 0 var(--space-4) var(--space-5);
+  border-left: 1px dashed var(--color-line);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}

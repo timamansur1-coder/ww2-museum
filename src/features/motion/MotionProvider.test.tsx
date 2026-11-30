@@ -1,15 +1,28 @@
 import { act, render, screen } from '@testing-library/react';
 import { gsap } from 'gsap';
-import { StrictMode } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MotionProvider, useMotion } from './MotionProvider';
 
-const lenis = vi.hoisted(() => ({ created: 0, destroyed: 0, unsubscribed: 0 }));
+const lenis = vi.hoisted(() => ({
+  created: 0,
+  destroyed: 0,
+  unsubscribed: 0,
+  stopped: false,
+  options: {} as Record<string, unknown>,
+}));
 
 vi.mock('lenis', () => ({
   default: class {
-    constructor() {
+    constructor(options: Record<string, unknown>) {
       lenis.created++;
+      lenis.options = options;
+    }
+    stop() {
+      lenis.stopped = true;
+    }
+    start() {
+      lenis.stopped = false;
     }
     on() {
       return () => {
@@ -57,7 +70,7 @@ function Probe() {
 const activeTicks = new Set<unknown>();
 
 beforeEach(() => {
-  Object.assign(lenis, { created: 0, destroyed: 0, unsubscribed: 0 });
+  Object.assign(lenis, { created: 0, destroyed: 0, unsubscribed: 0, stopped: false, options: {} });
   activeTicks.clear();
   const { add, remove } = gsap.ticker;
   vi.spyOn(gsap.ticker, 'add').mockImplementation((fn, ...rest) => {
@@ -114,6 +127,44 @@ describe('MotionProvider', () => {
     expect(screen.getByText(/reduced=true/)).toBeTruthy();
     expect(lenis.destroyed).toBe(lenis.created);
     expect(activeTicks.size).toBe(0);
+  });
+
+  it('Lenis создаётся без перехвата тач-скролла (syncTouch: false)', () => {
+    mockReducedMotion(false);
+    renderProvider();
+    expect(lenis.options).toMatchObject({ autoRaf: false, syncTouch: false });
+  });
+
+  it('lockScroll: вложенные блокировки, скролл возвращается после снятия всех', () => {
+    mockReducedMotion(false);
+    const api: { lockScroll?: () => () => void } = {};
+    function Locker() {
+      const { lockScroll } = useMotion();
+      useEffect(() => {
+        api.lockScroll = lockScroll;
+      }, [lockScroll]);
+      return null;
+    }
+    render(
+      <MotionProvider>
+        <Locker />
+      </MotionProvider>,
+    );
+    const lockScroll = () => api.lockScroll?.() ?? (() => {});
+    const html = document.documentElement;
+
+    const releaseA = lockScroll();
+    const releaseB = lockScroll();
+    expect(lenis.stopped).toBe(true);
+    expect(html.style.overflow).toBe('hidden');
+
+    releaseA();
+    releaseA(); // повторный вызов не снимает чужую блокировку
+    expect(lenis.stopped).toBe(true);
+
+    releaseB();
+    expect(lenis.stopped).toBe(false);
+    expect(html.style.overflow).toBe('');
   });
 
   it('useMotion вне провайдера — понятная ошибка', () => {
