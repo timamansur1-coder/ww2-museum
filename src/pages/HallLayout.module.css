@@ -1,0 +1,102 @@
+/* Каркас опорного зала: шапка, оглавление и главы (план 5.2–5.5, 6.7) */
+.hall {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-section) var(--page-gutter);
+}
+
+.head {
+  max-width: var(--measure);
+  margin-bottom: var(--space-7);
+}
+
+.lead {
+  margin-top: var(--space-5);
+  font-size: var(--fs-h3);
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.lead > :last-child {
+  margin-bottom: 0;
+}
+
+.status {
+  margin: var(--space-5) 0 0;
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  color: var(--color-text-meta);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.nav,
+.chapters {
+  min-width: 0; /* строка оглавления прокручивается сама, а не растягивает страницу */
+}
+
+.summary {
+  color: var(--color-text-muted);
+}
+
+/* Боковая колонка */
+.aside {
+  min-width: 0;
+}
+
+.asideTitle {
+  margin-bottom: var(--space-5);
+  font-size: var(--fs-h3);
+}
+
+@media (min-width: 900px) {
+  .body {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .nav {
+    align-self: stretch;
+  }
+
+  .withAside .aside {
+    grid-column: 2;
+  }
+}
+
+@media (min-width: 1200px) {
+  .withAside {
+    grid-template-columns: 15rem minmax(0, 1fr) 18rem;
+  }
+
+  .withAside .aside {
+    grid-column: 3;
+    align-self: start;
+    position: sticky;
+    top: calc(var(--header-h) + var(--space-5));
+  }
+}
+
+/* Тихий зал: больше воздуха между главами, без акцентного цвета */
+.quiet .head {
+  margin-bottom: var(--space-9);
+}
+
+.quiet :global(section) {
+  padding-top: calc(var(--space-section) * 1.5);
+}
+
+/* Мемориальное вступление (зал «Кыргызстан») */
+.memorial {
+  margin-bottom: var(--space-section);
+}
+
+.memorialTitle {
+  margin-bottom: var(--space-5);
+  font-size: var(--fs-h3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

@@ -1,0 +1,106 @@
+/* Мемориальные компоненты (план, 6.6: бордовый + слоновая кость, без орнаментов и эффектов) */
+
+/* Карточка героя */
+.card {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 56rem;
+  padding: var(--space-5);
+  border-top: 2px solid var(--color-memorial);
+  background: var(--color-surface);
+}
+
+@media (min-width: 600px) {
+  .card {
+    grid-template-columns: minmax(10rem, 14rem) 1fr;
+    align-items: start;
+  }
+}
+
+.portrait {
+  filter: grayscale(1);
+}
+
+.noPhoto {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--color-memorial);
+  background: var(--color-panel);
+}
+
+.noPhotoText {
+  font-family: var(--font-utility);
+  font-size: var(--fs-label);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--color-text-meta);
+}
+
+.name {
+  margin-bottom: var(--space-2);
+}
+
+.years,
+.role {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.awards {
+  margin: var(--space-3) 0;
+  padding-left: var(--space-5);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.bio {
+  margin: var(--space-4) 0;
+}
+
+.bio > :last-child {
+  margin-bottom: 0;
+}
+
+/* Стена памяти */
+.wall {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5);
+  border-block: 1px solid var(--color-memorial);
+}
+
+.names {
+  columns: 15rem;
+  column-gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nameItem {
+  break-inside: avoid;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.wallName {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.wallYears {
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  color: var(--color-text-meta);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}

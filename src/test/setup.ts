@@ -28,3 +28,23 @@ if (typeof globalThis.ResizeObserver !== 'function') {
 
 // jsdom не умеет Canvas и пишет «Not implemented» в консоль. Без контекста FilmGrain просто не рисует.
 HTMLCanvasElement.prototype.getContext = () => null;
+
+// В jsdom нет IntersectionObserver (нужен ChapterNav). Заглушка без срабатываний; тесты,
+// которым важны пересечения, подменяют его через vi.stubGlobal.
+if (typeof globalThis.IntersectionObserver !== 'function') {
+  globalThis.IntersectionObserver = class {
+    readonly root = null;
+    readonly rootMargin = '';
+    readonly scrollMargin = '';
+    readonly thresholds = [];
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  };
+}
+
+// jsdom не умеет прокрутку и пишет «Not implemented»; её вызывает пин ScrollTrigger в сценах.
+window.scrollTo = () => {};

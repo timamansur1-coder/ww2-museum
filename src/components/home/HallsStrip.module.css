@@ -1,0 +1,141 @@
+/* «Залы музея»: полоса киноплёнки с перфорацией (план 5.1, 6.6 «Кинозал») */
+.section {
+  background: var(--color-bg);
+}
+
+.inner {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-section) var(--page-gutter);
+}
+
+.heading {
+  margin: var(--space-3) 0 var(--space-7);
+  font-size: var(--fs-h1);
+  text-transform: uppercase;
+}
+
+/* Плёнка: тёмная лента с перфорацией сверху и снизу */
+.strip {
+  --perf: repeating-linear-gradient(
+    to right,
+    transparent 0 10px,
+    var(--c-charcoal-500) 10px 22px,
+    transparent 22px 32px
+  );
+
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-5) var(--space-2);
+  list-style: none;
+  background:
+    var(--perf) top var(--space-2) left 0 / 100% 8px no-repeat,
+    var(--perf) bottom var(--space-2) left 0 / 100% 8px no-repeat,
+    var(--c-charcoal-900);
+}
+
+@media (min-width: 600px) {
+  .strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1200px) {
+  .strip {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Кадр: вся карточка кликабельна через растянутую ссылку заголовка */
+.frame {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-height: 15rem;
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  background: var(--c-charcoal-700);
+  transition: border-color var(--dur-base) var(--ease-out);
+}
+
+.frame:hover,
+.frame:focus-within {
+  border-color: var(--c-ivory-300);
+}
+
+.number {
+  font-family: var(--font-display);
+  font-size: var(--fs-h1);
+  line-height: 1;
+  color: var(--color-text-meta);
+}
+
+.title {
+  font-size: var(--fs-h3);
+}
+
+.link {
+  text-decoration: none;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.frame:has(.link:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+/* Карта и хронология: компактный блок под плёнкой */
+.tools {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+@media (min-width: 600px) {
+  .tools {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.tool {
+  display: grid;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-line);
+  text-decoration: none;
+  transition: border-color var(--dur-base) var(--ease-out);
+}
+
+.tool:hover {
+  border-color: var(--c-ivory-300);
+}
+
+.toolTitle {
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  text-transform: uppercase;
+}
+
+.toolNote {
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  color: var(--color-text-meta);
+}

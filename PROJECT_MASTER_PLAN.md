@@ -179,7 +179,7 @@
 | **TypeScript (strict)** | ✅ берём | Типизация данных и компонентов | Исторические данные — главный актив: типы гарантируют, что у каждого события есть дата и источник |
 | **React Router 7** | ✅ берём | Маршруты, lazy-загрузка страниц | Стандарт, поддержка `lazy()` и обработки ошибок маршрута |
 | **GSAP 3.15 + ScrollTrigger** | ✅ уже установлен | Все scroll-driven анимации | `scrub` даёт обратимость «из коробки», лучший инструмент для таймлайнов сцен |
-| **@gsap/react (`useGSAP`)** | ❌ не берём (решение владельца, 30.11.2026) | — | Очистка — нативным `gsap.context()` в `useEffect` |
+| **@gsap/react (`useGSAP`)** | ❌ не берём (решение владельца, 30.11.2026) | — | Очистка — нативным `gsap.context()` в `useLayoutEffect` (хук `useScene`) |
 | **Lenis** | ✅ берём | Плавная прокрутка | Синхронизируется с ScrollTrigger; отключается при reduced motion |
 | **MapLibre GL JS** | ✅ берём (вместо Leaflet) | Интерактивная карта | См. 3.4 |
 | **GeoJSON** | ✅ берём | Формат территорий и точек | Открытый стандарт, поддерживается MapLibre, редактируется в QGIS/geojson.io |
@@ -318,7 +318,7 @@ ww2-digital-museum/
 | `*` | 404 | основной чанк |
 
 - Для Vercel: `vercel.json` с rewrite всех путей на `index.html`.
-- При переходе между страницами: `ScrollTrigger.killAll()` в рамках контекста страницы (через `useGSAP`), `lenis.scrollTo(0, { immediate: true })`, затем `ScrollTrigger.refresh()`.
+- При переходе между страницами: сцены старой страницы откатываются сами — очистка `useScene` вызывает `revert()` их `gsap.context()` (глобальный `ScrollTrigger.killAll()` не нужен); затем `lenis.scrollTo(0, { immediate: true })` и общий отложенный `ScrollTrigger.refresh()`.
 - Переход между залами — короткое «затемнение кадра» (fade to black 300–400 мс), отключается при reduced motion.
 
 ### 4.4 Управление состоянием
@@ -327,7 +327,7 @@ ww2-digital-museum/
 
 | Состояние | Где хранится |
 |---|---|
-| Reduced motion, экземпляр Lenis | `MotionContext` |
+| Reduced motion, экземпляр Lenis, блокировка скролла | `MotionContext` |
 | Дата и театр карты | URL (`useSearchParams`) — ссылкой можно поделиться |
 | Активный кадр хронологии | локальный state страницы + `#hash` |
 | Открытый документ/фото | локальный state + `Dialog` |
@@ -337,15 +337,17 @@ ww2-digital-museum/
 
 ```
 MotionProvider
- ├─ определяет prefers-reduced-motion (gsap.matchMedia)
- ├─ создаёт один Lenis и связывает с ScrollTrigger:
+ ├─ определяет prefers-reduced-motion (matchMedia + useSyncExternalStore)
+ ├─ создаёт один Lenis ({ autoRaf: false, syncTouch: false }) и связывает с ScrollTrigger:
  │    lenis.on('scroll', ScrollTrigger.update)
  │    gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0)
- ├─ отдаёт context { reduced, lenis }
- └─ useScene(id, build)  ← единственный способ создать сцену
-       ├─ useGSAP(() => { const tl = build(); … }, { scope })
-       ├─ регистрирует сцену в sceneRegistry (порядок, refreshPriority)
-       └─ при reduced → не создаёт таймлайн, рендерит fallback
+ ├─ отдаёт context { reduced, lenis, lockScroll }   ← lockScroll — для диалогов (7.4)
+ └─ useScene(id, scopeRef, build, { order? })  ← единственный способ создать сцену
+       ├─ useLayoutEffect: ctx = gsap.context(scope); ctx.add(build); очистка — ctx.revert()
+       ├─ регистрирует сцену в sceneRegistry (порядок по DOM, refreshPriority)
+       ├─ планирует один общий ScrollTrigger.refresh() с debounce
+       └─ при reduced → не создаёт контекст и таймлайн; статичный fallback рендерит сама сцена
+SceneBoundary (fallback) — граница ошибок вокруг сцены (4.10)
 ```
 
 Три класса анимаций:
@@ -362,7 +364,7 @@ MotionProvider
 3. **Нет вложенных пинов.** Пиновать можно только корневой контейнер сцены. Внутри — только transform.
 4. **Пины создаются в порядке DOM.** `sceneRegistry` выставляет `refreshPriority` по порядку сцен на странице; если сцена монтируется асинхронно — после неё вызывается общий `ScrollTrigger.refresh()` (с debounce).
 5. **`pinSpacing: true` и фиксированная «длина» сцены** в единицах viewport (`end: "+=300%"`), чтобы следующая секция всегда начиналась после окончания предыдущей сцены.
-6. **Изоляция через `gsap.context()`/`useGSAP` scope.** Селекторы сцены не могут задеть другую сцену; при размонтировании всё убивается.
+6. **Изоляция через scope `gsap.context()` внутри `useScene`.** Селекторы сцены не могут задеть другую сцену; при размонтировании всё убивается.
 7. **Только `fromTo` с явными начальными значениями** для обратимых сцен — исключает «застревание» элементов в промежуточном состоянии при reverse.
 8. **`immediateRender: false`** для твинов, стартующих в середине таймлайна.
 9. **Никаких `onEnter`-побочных эффектов**, меняющих DOM без обратного действия. Если нужен колбэк — обязательно пара `onEnter`/`onLeaveBack`.
