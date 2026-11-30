@@ -1,10 +1,15 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { renderWithRouter } from '../../test/renderWithRouter';
 import type { Source } from '../../types/history';
 import { Button } from './Button';
 import { Figure } from './Figure';
 import { SourceRef } from './SourceRef';
+
+// SourceRef — внутренняя ссылка (Link), ей нужен роутер
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 // Служебная запись: не исторический источник.
 const source: Source = {
@@ -48,18 +53,17 @@ describe('Button', () => {
 });
 
 describe('SourceRef', () => {
-  it('без url — только цитата', () => {
+  it('цитата «издатель. название» — ссылка на карточку в реестре /archive', () => {
     render(<SourceRef source={source} />);
+    const link = screen.getByRole('link');
+    expect(link.getAttribute('href')).toBe('/archive#source-test-src');
     expect(screen.getByText('Тестовый архив. Тестовый документ').tagName).toBe('CITE');
-    expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('с url — внешняя ссылка в новой вкладке с noopener', () => {
+  it('внешний url не выводится в тексте зала: он открывается из карточки архива', () => {
     render(<SourceRef source={{ ...source, url: 'https://example.org/doc' }} />);
-    const link = screen.getByRole('link');
-    expect(link.getAttribute('href')).toBe('https://example.org/doc');
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.getAttribute('rel')).toContain('noopener');
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link').getAttribute('target')).toBeNull();
   });
 });
 

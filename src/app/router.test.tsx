@@ -9,7 +9,7 @@ const HALLS = [
   ['/kyrgyzstan', 'kyrgyzstan', 'Кыргызстан в годы войны'],
   ['/map', 'map', 'Интерактивная карта'],
   ['/timeline', 'timeline', 'Хронология'],
-  ['/sources', 'sources', 'Архив и источники'],
+  ['/archive', 'archive', 'Архив и источники'],
 ] as const;
 
 const nav = () => screen.getByRole('navigation', { name: 'Залы музея', hidden: true });

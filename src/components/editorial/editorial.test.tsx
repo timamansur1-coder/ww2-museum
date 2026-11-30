@@ -1,4 +1,6 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Source } from '../../types/history';
 import { Chapter } from './Chapter';
@@ -7,6 +9,9 @@ import { FactBox } from './FactBox';
 import { Quote } from './Quote';
 import { toRoman } from './roman';
 import { TimelineMini } from './TimelineMini';
+
+// SourceRef — внутренняя ссылка (Link), ей нужен роутер
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 // Служебные записи: не исторические источники и не исторический текст.
 const source: Source = {
