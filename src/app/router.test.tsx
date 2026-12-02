@@ -5,7 +5,7 @@ import { renderWithRouter } from '../test/renderWithRouter';
 const HALLS = [
   ['/war', 'war', 'Война 1939–1945: основное'],
   ['/nuclear', 'nuclear', 'Ядерный проект'],
-  ['/holocaust', 'holocaust', 'Холокост и гражданское население'],
+  ['/holocaust', 'holocaust', 'Холокост'],
   ['/kyrgyzstan', 'kyrgyzstan', 'Кыргызстан в годы войны'],
   ['/map', 'map', 'Интерактивная карта'],
   ['/timeline', 'timeline', 'Хронология'],

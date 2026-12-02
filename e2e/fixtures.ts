@@ -22,7 +22,7 @@ export const ROUTES = [
   { path: '/', theme: 'home', h1: 'Вторая мировая война 1939–1945' },
   { path: '/war', theme: 'war', h1: 'Война 1939–1945: основное' },
   { path: '/nuclear', theme: 'nuclear', h1: 'Ядерный проект' },
-  { path: '/holocaust', theme: 'holocaust', h1: 'Холокост и гражданское население' },
+  { path: '/holocaust', theme: 'holocaust', h1: 'Холокост' },
   { path: '/kyrgyzstan', theme: 'kyrgyzstan', h1: 'Кыргызстан в годы войны' },
   { path: '/map', theme: 'map', h1: 'Интерактивная карта' },
   { path: '/timeline', theme: 'timeline', h1: 'Хронология' },

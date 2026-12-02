@@ -84,6 +84,20 @@ for (const hall of HALLS) {
   });
 }
 
+test('desktop: левая колонка выше экрана прокручивается колесом сама', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'на узком экране колонки нет');
+  await page.goto('/war');
+  const rail = page.locator('[data-lenis-prevent]');
+  const tall = await rail.evaluate((el) => el.scrollHeight > el.clientHeight);
+  expect(tall).toBe(true);
+  await rail.hover();
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => rail.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
 test('desktop ≥ 1100px: три колонки — оглавление слева, маргиналии справа от текста', async ({
   page,
   isMobile,

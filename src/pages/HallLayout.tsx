@@ -56,7 +56,8 @@ export function HallLayout({
       </header>
       {intro}
       <div className={styles.body}>
-        <div className={styles.rail}>
+        {/* Своя прокрутка левой колонки: Lenis не перехватывает колесо над ней */}
+        <div className={styles.rail} data-lenis-prevent>
           <div className={styles.nav}>
             <ChapterNav chapters={chapters} label="Главы зала" />
           </div>
