@@ -13,7 +13,9 @@ describe('реестр контента', () => {
     expect(content.sources.length).toBeGreaterThanOrEqual(20);
     expect(new Set(content.sources.map((s) => s.kind)).size).toBeGreaterThanOrEqual(4);
     for (const s of content.sources) {
-      if (s.kind === 'book') expect(s.reference, s.id).toBeTruthy();
+      // Печатное издание или документ без электронной копии — по выходным данным (реквизитам)
+      if (s.kind === 'book' || (s.kind === 'document' && s.url === undefined))
+        expect(s.reference, s.id).toBeTruthy();
       else expect(s.url, s.id).toMatch(/^https:\/\//);
       expect(['2026-11-30', '2026-12-02'], s.id).toContain(s.accessedAt);
     }
@@ -70,7 +72,7 @@ describe('реестр контента', () => {
       expect(m.license, m.id).toMatch(/^(Общественное достояние|CC BY(-SA)? [\d.]+( de)?)$/);
       expect(m.pageUrl, m.id).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
       expect(m.src, m.id).toMatch(
-        /^\/images\/(war|nuclear|holocaust|kyrgyzstan|figures)\/[a-z-]+\.jpg$/,
+        /^\/images\/(war|nuclear|holocaust|kyrgyzstan|figures)\/[a-z0-9-]+\.jpg$/,
       );
       expect(m.width, m.id).toBeLessThanOrEqual(m.src.includes('/figures/') ? 600 : 1200);
     }
