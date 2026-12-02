@@ -1,21 +1,66 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 
-// E2E идёт против production-сборки: биографии с verified: false не публикуются
-// (CONTENT_GUIDE, раздел 3). После сверки владельцем здесь появятся карточки HeroCard.
+// E2E идёт против production-сборки: здесь видны только записи с verified: true
+const TABS = [
+  { id: 'leaders', label: 'Политические лидеры', count: 6 },
+  { id: 'commanders', label: 'Военачальники', count: 7 },
+  { id: 'heroes-and-science', label: 'Герои фронта и учёные', count: 4 },
+] as const;
+
 test.describe('/figures — личности', () => {
-  test('фильтр разделов пишется в URL; до сверки — пустое состояние', async ({ page }) => {
+  test('17 справок FigureCard, у каждой источник; вкладки пишутся в URL', async ({ page }) => {
     await page.goto('/figures');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Личности');
-    await expect(page.getByRole('button', { name: 'Все' })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Военачальники' }).click();
-    await expect(page).toHaveURL(/\?category=commander$/);
-    await expect(page.getByRole('button', { name: 'Военачальники' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(page.getByRole('status')).toHaveText(/^Биографий: \d+$/);
+    const all = page.getByRole('button', { name: 'Все личности' });
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
+    const cards = page.getByRole('article');
+    await expect(cards).toHaveCount(17);
+    await expect(page.getByRole('status')).toHaveText('Биографий: 17');
+    for (const card of await cards.all()) {
+      await expect(card.locator('a[href^="/archive#source-"]').first()).toBeVisible();
+    }
+
+    for (const t of TABS) {
+      await page.getByRole('button', { name: t.label }).click();
+      await expect(page).toHaveURL(new RegExp(`\\?category=${t.id}$`));
+      await expect(page.getByRole('button', { name: t.label })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(cards).toHaveCount(t.count);
+    }
+    await expect(page.getByRole('article', { name: 'Дайыр Асанов' })).toBeVisible();
+
+    await all.click();
+    await expect(page).toHaveURL(/\/figures$/);
+    await page.goto('/figures?category=all');
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
     await page.goto('/figures?category=nope');
-    await expect(page.getByRole('button', { name: 'Все' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
+    await expect(cards).toHaveCount(17);
+  });
+
+  test('лидеры «Оси» — в нейтральной справке, не в мемориальной карточке', async ({ page }) => {
+    await page.goto('/figures?category=leaders');
+    const hitler = page.getByRole('article', { name: 'Адольф Гитлер' });
+    await expect(hitler).toContainText('1889–1945 · Германия');
+    await expect(hitler).toContainText('Политические лидеры');
+    await expect(hitler.getByRole('link')).toHaveCount(2);
+  });
+
+  test('axe-core: 0 нарушений critical/serious на всех вкладках', async ({ page }) => {
+    for (const q of ['', ...TABS.map((t) => `?category=${t.id}`)]) {
+      await page.goto(`/figures${q}`);
+      await expect(page.getByRole('article').first()).toBeVisible();
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      const serious = violations
+        .filter((v) => v.impact === 'critical' || v.impact === 'serious')
+        .map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+      expect(serious, q || 'all').toEqual([]);
+    }
   });
 
   test('пункт «Личности» есть в меню и в подвале', async ({ page, isMobile }) => {
