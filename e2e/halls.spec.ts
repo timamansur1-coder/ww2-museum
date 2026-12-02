@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, KYRGYZ_PUBLISHED, test } from './fixtures';
 
 // Каркасы опорных залов (D2-03…D2-06) и блок «Залы музея» на главной (D2-09).
 // h1, отсутствие горизонтальной прокрутки и axe для всех маршрутов — в routes.spec.ts.
@@ -66,6 +66,19 @@ test('/nuclear: мини-хронология показывает пустое 
   const aside = page.getByRole('complementary', { name: 'Хронология проекта' });
   await expect(aside).toContainText('События хронологии ещё не опубликованы');
   await expect(aside.getByRole('list')).toHaveCount(0);
+});
+
+test('/kyrgyzstan: герои — в главе «Герои», Алтыбасарова — в «Эвакуации», Таранчиев скрыт', async ({
+  page,
+}) => {
+  await page.goto('/kyrgyzstan');
+  for (const name of KYRGYZ_PUBLISHED.filter((n) => n !== 'Токтогон Алтыбасарова')) {
+    await expect(page.locator('#heroes').getByRole('article', { name })).toHaveCount(1);
+  }
+  await expect(
+    page.locator('#evacuation').getByRole('article', { name: 'Токтогон Алтыбасарова' }),
+  ).toHaveCount(1);
+  await expect(page.getByRole('article', { name: 'Исмаилбек Таранчиев' })).toHaveCount(0);
 });
 
 test('/kyrgyzstan: стена памяти без имён показывает пояснение и не выдумывает источник', async ({

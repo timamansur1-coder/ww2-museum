@@ -58,6 +58,7 @@ describe('/figures', () => {
     renderWithRouter('/figures?category=kyrgyzstan');
     expect(await screen.findByRole('article', { name: 'Иван Васильевич Панфилов' })).toBeTruthy();
     expect(screen.getByRole('article', { name: 'Токтогон Алтыбасарова' })).toBeTruthy();
+    expect(screen.getByRole('article', { name: 'Дуйшенкул Шопоков' })).toBeTruthy();
     expect(screen.queryByRole('article', { name: 'Георгий Константинович Жуков' })).toBeNull();
   });
 

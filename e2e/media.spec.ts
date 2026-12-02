@@ -8,8 +8,8 @@ const PAGES = [
   { path: '/nuclear', images: 3 },
   { path: '/holocaust', images: 2 },
   // + портреты Панфилова и Пасько в карточках главы «Герои Советского Союза» (F5-01)
-  { path: '/kyrgyzstan', images: 4 },
-  { path: '/figures', images: 16 },
+  { path: '/kyrgyzstan', images: 5 },
+  { path: '/figures', images: 17 },
 ] as const;
 
 for (const p of PAGES) {

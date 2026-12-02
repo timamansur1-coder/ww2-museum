@@ -44,11 +44,8 @@ describe('реестр контента', () => {
       expect(p.sources.length, p.id).toBeGreaterThan(0);
       expect(p.country.trim(), p.id).not.toBe('');
     }
-    // Не опубликованы (F5-01): нет подтверждённых годов жизни — решение владельца
-    expect(content.people.filter((p) => !p.verified).map((p) => p.id)).toEqual([
-      'shopokov',
-      'taranchiev',
-    ]);
+    // Не опубликован (F5-01): Указ 1991 года не подтверждён источником — решение владельца
+    expect(content.people.filter((p) => !p.verified).map((p) => p.id)).toEqual(['taranchiev']);
   });
 
   it('главы пяти кампаний /war: у каждой — три части очерка и источники из реестра', () => {
