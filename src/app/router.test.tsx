@@ -5,7 +5,7 @@ import { renderWithRouter } from '../test/renderWithRouter';
 const HALLS = [
   ['/war', 'war', 'Война 1939–1945: основное'],
   ['/nuclear', 'nuclear', 'Ядерный проект'],
-  ['/holocaust', 'holocaust', 'Холокост и гражданское население'],
+  ['/holocaust', 'holocaust', 'Холокост'],
   ['/kyrgyzstan', 'kyrgyzstan', 'Кыргызстан в годы войны'],
   ['/map', 'map', 'Интерактивная карта'],
   ['/timeline', 'timeline', 'Хронология'],
@@ -47,7 +47,7 @@ describe('маршрутизация', () => {
   it('логотип возвращает на главную', async () => {
     const { router } = renderWithRouter('/war');
     await screen.findByRole('heading', { level: 1, name: 'Война 1939–1945: основное' });
-    fireEvent.click(screen.getByRole('link', { name: /World War II/ }));
+    fireEvent.click(screen.getByRole('link', { name: /^World War II/ }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Вторая мировая война 1939–1945' }),
     ).toBeTruthy();

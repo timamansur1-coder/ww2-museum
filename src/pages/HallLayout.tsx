@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { Chapter } from '../components/editorial/Chapter';
 import { ChapterNav } from '../components/editorial/ChapterNav';
+import { SourceRef } from '../components/ui/SourceRef';
 import { SourcesPanel } from '../components/ui/SourcesPanel';
 import type { Source } from '../types/history';
 import styles from './HallLayout.module.css';
@@ -8,10 +10,14 @@ import styles from './HallLayout.module.css';
 export interface HallChapter {
   id: string;
   title: string;
-  /** Нейтральная аннотация о том, что будет в главе. Не исторический текст. */
-  summary: string;
-  /** Материалы главы под аннотацией (например, список кампаний с якорями) */
-  content?: ReactNode;
+  /** Основной текст главы (центральная колонка) */
+  body: ReactNode;
+  /** Маргиналии: фото, врезки, цитаты, карточки — правая колонка на десктопе, после текста на узком */
+  margin?: ReactNode;
+  /** Источники текста главы — список под текстом */
+  sources?: readonly Source[];
+  /** Событие реестра для ссылки «Показать на карте» (/map?event=…) */
+  mapEventId?: string;
 }
 
 interface HallLayoutProps {
@@ -21,21 +27,24 @@ interface HallLayoutProps {
   chapters: readonly HallChapter[];
   /** Блок между шапкой и главами (мемориальное вступление и т. п.) */
   intro?: ReactNode;
-  /** Боковая колонка (мини-хронология) с заголовком */
-  aside?: { title: string; content: ReactNode };
+  /** Мини-хронология зала: в левой колонке под оглавлением; на узком экране — после глав */
+  timeline?: { title: string; content: ReactNode };
   /** Тихий режим зала: больше воздуха, медленный ритм (Холокост, план 6.6) */
   quiet?: boolean;
   /** Источники страницы для блока «Источники и архивные ссылки» */
   sources?: readonly Source[];
 }
 
-/** Каркас опорного зала: шапка, оглавление (sticky на десктопе) и главы (план, 5.2–5.5). */
+/**
+ * Экспозиционный разворот зала (F5-02): слева — оглавление и хронология (sticky), в центре —
+ * текст глав, справа — маргиналии каждой главы. Ниже 1100px — один поток в порядке DOM.
+ */
 export function HallLayout({
   title,
   lead,
   chapters,
   intro,
-  aside,
+  timeline,
   quiet = false,
   sources = [],
 }: HallLayoutProps) {
@@ -44,31 +53,49 @@ export function HallLayout({
       <header className={styles.head}>
         <h1>{title}</h1>
         <div className={styles.lead}>{lead}</div>
-        <p className={styles.status}>
-          Тексты глав публикуются по мере проверки: у каждого факта будет ссылка на источник.
-        </p>
       </header>
       {intro}
-      <div className={`${styles.body} ${aside ? styles.withAside : ''}`}>
-        <div className={styles.nav}>
-          <ChapterNav chapters={chapters} label="Главы зала" />
+      <div className={styles.body}>
+        {/* Своя прокрутка левой колонки: Lenis не перехватывает колесо над ней */}
+        <div className={styles.rail} data-lenis-prevent>
+          <div className={styles.nav}>
+            <ChapterNav chapters={chapters} label="Главы зала" />
+          </div>
+          {timeline && (
+            <aside className={styles.timeline} aria-labelledby="hall-timeline-title">
+              <h2 id="hall-timeline-title" className={styles.timelineTitle}>
+                {timeline.title}
+              </h2>
+              {timeline.content}
+            </aside>
+          )}
         </div>
         <div className={styles.chapters}>
           {chapters.map((chapter, i) => (
             <Chapter key={chapter.id} id={chapter.id} number={i + 1} title={chapter.title}>
-              <p className={styles.summary}>{chapter.summary}</p>
-              {chapter.content}
+              <div className={styles.spread}>
+                <div className={styles.text}>
+                  {chapter.body}
+                  {chapter.sources && chapter.sources.length > 0 && (
+                    <ul className={styles.refs} aria-label={`Источники главы «${chapter.title}»`}>
+                      {chapter.sources.map((s) => (
+                        <li key={s.id}>
+                          <SourceRef source={s} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {chapter.mapEventId && (
+                    <p className={styles.mapLink}>
+                      <Link to={`/map?event=${chapter.mapEventId}`}>Показать на карте</Link>
+                    </p>
+                  )}
+                </div>
+                {chapter.margin && <div className={styles.margin}>{chapter.margin}</div>}
+              </div>
             </Chapter>
           ))}
         </div>
-        {aside && (
-          <aside className={styles.aside} aria-labelledby="hall-aside-title">
-            <h2 id="hall-aside-title" className={styles.asideTitle}>
-              {aside.title}
-            </h2>
-            {aside.content}
-          </aside>
-        )}
       </div>
       <SourcesPanel sources={sources} />
     </div>

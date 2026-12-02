@@ -23,3 +23,18 @@ export function pickSources(all: readonly Source[], ids: Iterable<SourceId>): So
   const wanted = new Set(ids);
   return all.filter((s) => wanted.has(s.id));
 }
+
+/**
+ * Учёт источников страницы: src(id) возвращает запись реестра (пропажа — ошибка данных, а не
+ * тихо исчезнувшая ссылка) и запоминает id; used() — все запомненные записи для блока источников.
+ */
+export function sourceTracker(all: readonly Source[]) {
+  const ids = new Set<SourceId>();
+  const src = (id: SourceId): Source => {
+    const found = all.find((s) => s.id === id);
+    if (!found) throw new Error(`Нет источника ${id} в реестре`);
+    ids.add(id);
+    return found;
+  };
+  return { src, used: () => pickSources(all, ids) };
+}

@@ -5,12 +5,12 @@ import { expect, KYRGYZ_PUBLISHED, test } from './fixtures';
 const TABS = [
   { id: 'leaders', label: 'Политические лидеры', count: 6 },
   { id: 'commanders', label: 'Военачальники', count: 7 },
-  { id: 'heroes-and-science', label: 'Герои и учёные', count: 8 },
-  { id: 'kyrgyzstan', label: 'Кыргызстан', count: 7 },
+  { id: 'heroes-and-science', label: 'Герои и учёные', count: 9 },
+  { id: 'kyrgyzstan', label: 'Кыргызстан', count: 8 },
 ] as const;
 
 test.describe('/figures — личности', () => {
-  test('21 опубликованная справок FigureCard, у каждой источник; вкладки пишутся в URL', async ({
+  test('22 опубликованные справок FigureCard, у каждой источник; вкладки пишутся в URL', async ({
     page,
   }) => {
     await page.goto('/figures');
@@ -18,8 +18,8 @@ test.describe('/figures — личности', () => {
     const all = page.getByRole('button', { name: 'Все личности' });
     await expect(all).toHaveAttribute('aria-pressed', 'true');
     const cards = page.getByRole('article');
-    await expect(cards).toHaveCount(21);
-    await expect(page.getByRole('status')).toHaveText('Биографий: 21');
+    await expect(cards).toHaveCount(22);
+    await expect(page.getByRole('status')).toHaveText('Биографий: 22');
     for (const card of await cards.all()) {
       await expect(card.locator('a[href*="#source-"]').first()).toBeVisible();
     }
@@ -41,17 +41,14 @@ test.describe('/figures — личности', () => {
     await expect(all).toHaveAttribute('aria-pressed', 'true');
     await page.goto('/figures?category=nope');
     await expect(all).toHaveAttribute('aria-pressed', 'true');
-    await expect(cards).toHaveCount(21);
+    await expect(cards).toHaveCount(22);
   });
 
-  test('вкладка «Кыргызстан»: все опубликованные личности поимённо, Таранчиев скрыт', async ({
-    page,
-  }) => {
+  test('вкладка «Кыргызстан»: все 8 личностей поимённо', async ({ page }) => {
     await page.goto('/figures?category=kyrgyzstan');
     for (const name of KYRGYZ_PUBLISHED) {
       await expect(page.getByRole('article', { name })).toBeVisible();
     }
-    await expect(page.getByRole('article', { name: 'Исмаилбек Таранчиев' })).toHaveCount(0);
   });
 
   test('лидеры «Оси» — в нейтральной справке, не в мемориальной карточке', async ({ page }) => {
