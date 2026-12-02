@@ -10,6 +10,9 @@ export function Footer() {
         проверенной лицензией и указанием автора.
       </p>
       <nav aria-label="Справочные разделы" className={styles.footerLinks}>
+        <Link className={styles.footerLink} to="/map">
+          Карта и хронология
+        </Link>
         <Link className={styles.footerLink} to="/figures">
           Личности
         </Link>

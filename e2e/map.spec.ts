@@ -47,6 +47,12 @@ test.describe('/map — карта и хронология', () => {
     );
     await expect(slider(page)).toHaveAttribute('aria-valuetext', 'июнь 1942');
     await expect(stage(page)).toHaveAttribute('data-slice', 's2');
+
+    await card(page).locator('a[href*="#source-"]').click();
+    await expect(page.locator('details#sources')).toHaveAttribute('open', '');
+    const item = page.locator('#source-nww2m-midway');
+    await expect(item).toBeInViewport();
+    await expect(item).toHaveAttribute('data-highlight', 'true');
   });
 
   test('ползунок: стрелки и End, кнопки этапов и событий синхронизированы с URL', async ({
