@@ -386,6 +386,52 @@ export const media: MediaItem[] = [
     width: 470,
     height: 589,
   },
+  // F5-01: Кыргызстан. Лицензии и описания — со страниц файлов, открытых 02.12.2026 (docs/F5-01-figures-check.md)
+  {
+    id: 'person-shopokov',
+    src: '/images/figures/shopokov.jpg',
+    alt: 'Бюст Д. Шопокова в Волоколамске',
+    caption: 'Бюст Д. Шопокова, открытый в Волоколамске. Снимок 16 мая 2015 года.',
+    author: 'Matveev3 (участник Wikimedia Commons)',
+    year: '2015',
+    sourceId: 'wikimedia-commons',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+    pageUrl:
+      'https://commons.wikimedia.org/wiki/File:%D0%A8%D0%BE%D0%BF%D0%BE%D0%BA%D0%BE%D0%B2.jpg',
+    width: 600,
+    height: 494,
+  },
+  {
+    id: 'person-pasko',
+    src: '/images/figures/pasko.jpg',
+    alt: 'Портрет Е. Б. Пасько',
+    caption:
+      'Е. Б. Пасько, 1944 год. По данным страницы файла, снимок опубликован в журнале «Смена», № 23–24, декабрь 1944 года.',
+    author: 'Автор неизвестен',
+    year: '1944',
+    sourceId: 'wikimedia-commons',
+    license: 'Общественное достояние',
+    pageUrl:
+      'https://commons.wikimedia.org/wiki/File:%D0%95%D0%B2%D0%B4%D0%BE%D0%BA%D0%B8%D1%8F_%D0%91%D0%BE%D1%80%D0%B8%D1%81%D0%BE%D0%B2%D0%BD%D0%B0_%D0%9F%D0%B0%D1%81%D1%8C%D0%BA%D0%BE.jpg',
+    width: 542,
+    height: 747,
+  },
+  {
+    id: 'person-taranchiev',
+    src: '/images/figures/taranchiev.jpg',
+    alt: 'Почтовая марка Кыргызстана с портретом И. Таранчиева',
+    caption:
+      'Почтовая марка «Кыргыз почтасы», посвящённая Герою Советского Союза И. Таранчиеву, 2015 год.',
+    author: 'Кыргыз почтасы',
+    year: '2015',
+    sourceId: 'wikimedia-commons',
+    license: 'Общественное достояние',
+    pageUrl:
+      'https://commons.wikimedia.org/wiki/File:%D0%A2%D0%B0%D1%80%D0%B0%D0%BD%D1%87%D0%B8%D0%B5%D0%B2_%D0%98._%D0%9F%D0%BE%D1%87%D1%82%D0%BE%D0%B2%D0%B0%D1%8F_%D0%BC%D0%B0%D1%80%D0%BA%D0%B0.jpg',
+    width: 294,
+    height: 204,
+  },
 ];
 
 /** Медиа по id; пропажа — ошибка данных, а не пустое место в зале. */

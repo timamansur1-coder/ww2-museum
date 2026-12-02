@@ -38,13 +38,17 @@ describe('реестр контента', () => {
     for (const c of CAMPAIGNS) expect(ids.has(c.eventId), c.eventId).toBe(true);
   });
 
-  it('личности: 17, у каждой страна и источник; все сверены', () => {
-    expect(content.people).toHaveLength(17);
+  it('личности: 22, у каждой страна и источник', () => {
+    expect(content.people).toHaveLength(22);
     for (const p of content.people) {
       expect(p.sources.length, p.id).toBeGreaterThan(0);
       expect(p.country.trim(), p.id).not.toBe('');
-      expect(p.verified, p.id).toBe(true);
     }
+    // Не опубликованы (F5-01): нет подтверждённых годов жизни — решение владельца
+    expect(content.people.filter((p) => !p.verified).map((p) => p.id)).toEqual([
+      'shopokov',
+      'taranchiev',
+    ]);
   });
 
   it('главы пяти кампаний /war: у каждой — три части очерка и источники из реестра', () => {

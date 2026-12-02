@@ -4,7 +4,7 @@ import { content } from '../data';
 import { renderWithRouter } from '../test/renderWithRouter';
 
 describe('/figures', () => {
-  it('все личности карточками FigureCard; у каждой — все её источники со ссылкой в архив', async () => {
+  it('все личности карточками FigureCard; у каждой — все её источники со ссылкой на блок источников', async () => {
     renderWithRouter('/figures');
     expect(await screen.findByRole('heading', { level: 1, name: 'Личности' })).toBeTruthy();
     expect(screen.getAllByRole('article')).toHaveLength(content.people.length);
@@ -13,8 +13,8 @@ describe('/figures', () => {
       within(zhukov)
         .getAllByRole('link')
         .map((a) => a.getAttribute('href'))
-        .filter((href) => href?.startsWith('/archive')),
-    ).toEqual(['/archive#source-bse-zhukov', '/archive#source-se-zhukov']);
+        .filter((href) => href?.includes('#source-')),
+    ).toEqual(['/figures#source-bse-zhukov', '/figures#source-se-zhukov']);
     expect(within(zhukov).getByText('1896–1974 · СССР')).toBeTruthy();
     expect(within(zhukov).getByText('Военачальники')).toBeTruthy();
     // Портрет с лицензией и ссылкой на страницу файла; у кого фото нет — плейсхолдер
@@ -31,11 +31,13 @@ describe('/figures', () => {
 
   it('вкладки пишут ?category= и сужают список; all и мусор — «Все личности»', async () => {
     const { router } = renderWithRouter('/figures');
-    const counts = { leaders: 6, commanders: 7, 'heroes-and-science': 4 };
+    // В тестах (dev) видны и непроверенные записи: 22 справки
+    const counts = { leaders: 6, commanders: 7, 'heroes-and-science': 9, kyrgyzstan: 8 };
     for (const [id, label] of [
       ['leaders', 'Политические лидеры'],
       ['commanders', 'Военачальники'],
-      ['heroes-and-science', 'Герои фронта и учёные'],
+      ['heroes-and-science', 'Герои и учёные'],
+      ['kyrgyzstan', 'Кыргызстан'],
     ] as const) {
       fireEvent.click(await screen.findByRole('button', { name: label }));
       expect(router.state.location.search).toBe(`?category=${id}`);
@@ -43,12 +45,32 @@ describe('/figures', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'Все личности' }));
     expect(router.state.location.search).toBe('');
-    expect(screen.getAllByRole('article')).toHaveLength(17);
+    expect(screen.getAllByRole('article')).toHaveLength(22);
   });
 
   it('?category=all открывает «Все личности»', async () => {
     renderWithRouter('/figures?category=all');
     const all = await screen.findByRole('button', { name: 'Все личности' });
     expect(all.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('вкладка «Кыргызстан» — срез по залу: Панфилов в ней и среди военачальников', async () => {
+    renderWithRouter('/figures?category=kyrgyzstan');
+    expect(await screen.findByRole('article', { name: 'Иван Васильевич Панфилов' })).toBeTruthy();
+    expect(screen.getByRole('article', { name: 'Токтогон Алтыбасарова' })).toBeTruthy();
+    expect(screen.queryByRole('article', { name: 'Георгий Константинович Жуков' })).toBeNull();
+  });
+
+  it('ссылка «Источник» раскрывает блок источников и подсвечивает запись', async () => {
+    renderWithRouter('/figures');
+    const zhukov = await screen.findByRole('article', { name: 'Георгий Константинович Жуков' });
+    const details = document.getElementById('sources') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    const [link] = within(zhukov).getAllByRole('link', { name: /Жуков Георгий/ });
+    if (!link) throw new Error('нет ссылки на источник');
+    fireEvent.click(link);
+    const item = await screen.findByText((_, el) => el?.id === 'source-bse-zhukov');
+    expect(details.open).toBe(true);
+    expect(item.dataset.highlight).toBe('true');
   });
 });

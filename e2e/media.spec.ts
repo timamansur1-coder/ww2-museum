@@ -7,8 +7,9 @@ const PAGES = [
   { path: '/war', images: 5 },
   { path: '/nuclear', images: 3 },
   { path: '/holocaust', images: 2 },
-  { path: '/kyrgyzstan', images: 2 },
-  { path: '/figures', images: 15 },
+  // + портреты Панфилова и Пасько в карточках главы «Герои Советского Союза» (F5-01)
+  { path: '/kyrgyzstan', images: 4 },
+  { path: '/figures', images: 16 },
 ] as const;
 
 for (const p of PAGES) {
@@ -63,7 +64,12 @@ for (const p of PAGES) {
 
 test('/figures: без лицензированного портрета — штатный плейсхолдер', async ({ page }) => {
   await page.goto('/figures?category=heroes-and-science');
-  for (const name of ['Чолпонбай Тулебердиев', 'Дайыр Асанов']) {
+  for (const name of [
+    'Чолпонбай Тулебердиев',
+    'Дайыр Асанов',
+    'Калыйнур Усенбеков',
+    'Токтогон Алтыбасарова',
+  ]) {
     const card = page.getByRole('article', { name });
     await expect(card).toContainText('Без фотографии');
     await expect(card.locator('img')).toHaveCount(0);
