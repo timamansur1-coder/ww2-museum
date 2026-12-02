@@ -1,24 +1,27 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from './fixtures';
+import { expect, KYRGYZ_PUBLISHED, test } from './fixtures';
 
 // E2E идёт против production-сборки: здесь видны только записи с verified: true
 const TABS = [
   { id: 'leaders', label: 'Политические лидеры', count: 6 },
   { id: 'commanders', label: 'Военачальники', count: 7 },
-  { id: 'heroes-and-science', label: 'Герои фронта и учёные', count: 4 },
+  { id: 'heroes-and-science', label: 'Герои и учёные', count: 8 },
+  { id: 'kyrgyzstan', label: 'Кыргызстан', count: 7 },
 ] as const;
 
 test.describe('/figures — личности', () => {
-  test('17 справок FigureCard, у каждой источник; вкладки пишутся в URL', async ({ page }) => {
+  test('21 опубликованная справок FigureCard, у каждой источник; вкладки пишутся в URL', async ({
+    page,
+  }) => {
     await page.goto('/figures');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Личности');
     const all = page.getByRole('button', { name: 'Все личности' });
     await expect(all).toHaveAttribute('aria-pressed', 'true');
     const cards = page.getByRole('article');
-    await expect(cards).toHaveCount(17);
-    await expect(page.getByRole('status')).toHaveText('Биографий: 17');
+    await expect(cards).toHaveCount(21);
+    await expect(page.getByRole('status')).toHaveText('Биографий: 21');
     for (const card of await cards.all()) {
-      await expect(card.locator('a[href^="/archive#source-"]').first()).toBeVisible();
+      await expect(card.locator('a[href*="#source-"]').first()).toBeVisible();
     }
 
     for (const t of TABS) {
@@ -38,7 +41,17 @@ test.describe('/figures — личности', () => {
     await expect(all).toHaveAttribute('aria-pressed', 'true');
     await page.goto('/figures?category=nope');
     await expect(all).toHaveAttribute('aria-pressed', 'true');
-    await expect(cards).toHaveCount(17);
+    await expect(cards).toHaveCount(21);
+  });
+
+  test('вкладка «Кыргызстан»: все опубликованные личности поимённо, Таранчиев скрыт', async ({
+    page,
+  }) => {
+    await page.goto('/figures?category=kyrgyzstan');
+    for (const name of KYRGYZ_PUBLISHED) {
+      await expect(page.getByRole('article', { name })).toBeVisible();
+    }
+    await expect(page.getByRole('article', { name: 'Исмаилбек Таранчиев' })).toHaveCount(0);
   });
 
   test('лидеры «Оси» — в нейтральной справке, не в мемориальной карточке', async ({ page }) => {
@@ -46,7 +59,7 @@ test.describe('/figures — личности', () => {
     const hitler = page.getByRole('article', { name: 'Адольф Гитлер' });
     await expect(hitler).toContainText('1889–1945 · Германия');
     await expect(hitler).toContainText('Политические лидеры');
-    await expect(hitler.locator('a[href^="/archive#source-"]')).toHaveCount(2);
+    await expect(hitler.locator('a[href*="#source-"]')).toHaveCount(2);
     await expect(hitler.getByRole('img', { name: 'Портрет А. Гитлера' })).toBeVisible();
   });
 

@@ -53,14 +53,14 @@ describe('Button', () => {
 });
 
 describe('SourceRef', () => {
-  it('цитата «издатель. название» — ссылка на карточку в реестре /archive', () => {
-    render(<SourceRef source={source} />);
+  it('цитата «издатель. название» — якорь к блоку источников этой же страницы, query сохраняется', () => {
+    renderWithRouter('/figures?category=leaders', <SourceRef source={source} />);
     const link = screen.getByRole('link');
-    expect(link.getAttribute('href')).toBe('/archive#source-test-src');
+    expect(link.getAttribute('href')).toBe('/figures?category=leaders#source-test-src');
     expect(screen.getByText('Тестовый архив. Тестовый документ').tagName).toBe('CITE');
   });
 
-  it('внешний url не выводится в тексте зала: он открывается из карточки архива', () => {
+  it('внешний url не выводится в тексте зала: он открывается из блока источников', () => {
     render(<SourceRef source={{ ...source, url: 'https://example.org/doc' }} />);
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('link').getAttribute('target')).toBeNull();

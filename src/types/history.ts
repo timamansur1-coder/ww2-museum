@@ -67,6 +67,8 @@ export interface Person {
   role: string;
   /** Раздел страницы «Личности» (значение ?category=) */
   category: 'leaders' | 'commanders' | 'heroes-and-science';
+  /** Залы, к которым относится личность (вкладка «Кыргызстан» и карточки в зале /kyrgyzstan) */
+  halls?: Section[];
   bio: string;
   mediaIds: MediaId[];
   sources: SourceId[];

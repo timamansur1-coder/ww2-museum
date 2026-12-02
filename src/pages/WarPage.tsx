@@ -8,7 +8,7 @@ import { mediaById } from '../data/media';
 import { THEATERS } from '../features/map/mapState';
 import { useHashScroll } from '../features/motion/useHashScroll';
 import { CAMPAIGNS } from '../scenes/decisive-battles/timeline';
-import { selectPublished } from '../utils/contentSelectors';
+import { pickSources, selectPublished } from '../utils/contentSelectors';
 import { formatDateRange } from '../utils/formatDate';
 import type { Source, SourceId } from '../types/history';
 import { HallLayout, type HallChapter } from './HallLayout';
@@ -94,6 +94,13 @@ const campaignList = (
   </ol>
 );
 
+// Источники всего, что показано в зале: очерки, врезки, события кампаний и фото
+const SOURCES = pickSources(PUBLISHED.sources, [
+  ...Object.values(campaignChapters).flatMap((c) => [...c.sources, ...c.fact.sources]),
+  ...CAMPAIGNS.flatMap((c) => PUBLISHED.events.find((e) => e.id === c.eventId)?.sources ?? []),
+  'wikimedia-commons',
+]);
+
 // Структура зала — PROJECT_MASTER_PLAN.md, 5.2. Аннотации описывают устройство глав, не историю.
 const CHAPTERS: HallChapter[] = [
   {
@@ -143,6 +150,7 @@ export default function WarPage() {
       title="Война 1939–1945: основное"
       lead={<p>Зал-атлас: семь глав о войне — от её причин до последствий.</p>}
       chapters={CHAPTERS}
+      sources={SOURCES}
     />
   );
 }

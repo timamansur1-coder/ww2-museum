@@ -1,7 +1,12 @@
 import { MediaFigure } from '../components/ui/MediaFigure';
 import { mediaById } from '../data/media';
 import { TimelineMini } from '../components/editorial/TimelineMini';
+import { content } from '../data';
+import { pickSources, selectPublished } from '../utils/contentSelectors';
 import { HallLayout, type HallChapter } from './HallLayout';
+
+// В зале пока только фотографии: их хранилище — единственный источник страницы
+const SOURCES = pickSources(selectPublished(content).sources, ['wikimedia-commons']);
 
 // Структура зала — PROJECT_MASTER_PLAN.md, 5.3. Аннотации описывают устройство глав, не историю.
 const CHAPTERS: HallChapter[] = [
@@ -61,6 +66,7 @@ export default function NuclearPage() {
       title="Ядерный проект"
       lead={<p>Холодный, технический зал: девять глав о создании и применении атомного оружия.</p>}
       chapters={CHAPTERS}
+      sources={SOURCES}
       aside={{
         title: 'Хронология проекта',
         content: <TimelineMini label="Хронология ядерного проекта" items={[]} />,

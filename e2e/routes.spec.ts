@@ -22,6 +22,17 @@ for (const route of ROUTES) {
       expect(overflow).toBe(0);
     });
 
+    test('каждая ссылка «Источник» ведёт к записи в блоке источников этой страницы', async ({
+      page,
+    }) => {
+      const missing = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLAnchorElement>('a[href*="#source-"]')]
+          .map((a) => decodeURIComponent(a.hash.slice(1)))
+          .filter((id) => !document.querySelector(`details#sources [id="${id}"]`)),
+      );
+      expect(missing).toEqual([]);
+    });
+
     test('axe: 0 нарушений critical/serious (WCAG 2.2 AA)', async ({ page }) => {
       const { violations } = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

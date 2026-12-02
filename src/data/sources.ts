@@ -302,4 +302,79 @@ export const sources: Source[] = [
     url: 'https://ahf.nuclearmuseum.org/ahf/profile/j-robert-oppenheimer/',
     accessedAt: ACCESSED,
   },
+  // ——— F5-01: Кыргызстан. Открыты и прочитаны 02.12.2026 (выдержки — docs/F5-01-figures-check.md) ———
+  {
+    ...bse('bse-panfilovtsy', 'Панфиловцы', '118311/Панфиловцы'),
+    accessedAt: ACCESSED_F4_02,
+  },
+  {
+    id: 'kabar-japarov-2025',
+    title:
+      'Садыр Жапаров: «Мы должны научить молодёжь ценить мир и помнить неоценимый вклад наших отцов» (поздравление к 80-летию Победы, 8 мая 2025 года)',
+    publisher: 'Информационное агентство «Кабар» (Кыргызская Республика)',
+    kind: 'official-report',
+    url: 'https://ru.kabar.kg/news/sadyr-zhaparov-my-dolzhny-nauchit-molodyozh-cenit-mir-i-pomnit-neocenimyj-vklad-nashih-otcov/',
+    accessedAt: ACCESSED_F4_02,
+  },
+  {
+    id: 'mtd-kg-2019',
+    title:
+      '8 мая 2019 года в Министерстве транспорта и дорог КР прошло чевствование ветеранов Великой Отечественной войны',
+    publisher: 'Министерство транспорта и коммуникаций Кыргызской Республики. Пресс-служба',
+    kind: 'official-report',
+    url: 'https://mtd.gov.kg/8-maya-2019-goda-v-ministerstve-transporta-i-dorog-kr-proshlo-chevstvovanie-veteranov-velikoj-otechestvennoj-vojny/',
+    accessedAt: ACCESSED_F4_02,
+  },
+  {
+    id: 'msu-math-pasko',
+    title: 'Евдокия Борисовна Пасько',
+    publisher: 'Механико-математический факультет МГУ имени М. В. Ломоносова',
+    kind: 'official-report',
+    url: 'https://math.msu.ru/node/276',
+    accessedAt: ACCESSED_F4_02,
+  },
+  {
+    id: 'msu-letopis-pasko',
+    title: 'ЭС: Е. Б. Пасько',
+    publisher: 'Летопись Московского университета',
+    kind: 'encyclopedia',
+    url: 'https://letopis.msu.ru/peoples/9378',
+    accessedAt: ACCESSED_F4_02,
+  },
+  {
+    id: 'gsin-kg-usenbekov',
+    title: 'Генерал из стали: история Калыйнура Усенбекова, человека долга и чести',
+    publisher:
+      'Государственная служба исполнения наказаний при Кабинете министров Кыргызской Республики',
+    kind: 'official-report',
+    url: 'https://gsin.gov.kg/news/709',
+    accessedAt: ACCESSED_F4_02,
+  },
+  {
+    id: 'edu-kg-usenbekov-institute',
+    title:
+      'Военный институт Вооруженных Сил КР имени героя Советского Союза генерал-лейтенанта К. Усенбекова',
+    publisher:
+      'Министерство образования и науки Кыргызской Республики. ИСУО «Открытое образование»',
+    kind: 'database',
+    url: 'https://open.edu.gov.kg/src/institutions/onlyinstitutions.phtml?id=696&type=doo',
+    accessedAt: ACCESSED_F4_02,
+  },
+  {
+    id: 'spb-kvs-kyrgyzstan',
+    title:
+      'Киргизская Республика (раздел «Петербург помнит: вклад народов СССР в Ленинградскую Победу»)',
+    publisher: 'Комитет по внешним связям Санкт-Петербурга',
+    kind: 'official-report',
+    url: 'https://kvs.gov.spb.ru/god-zashitnika-otechestva/uchastie-predstavitelej-stran-sng-v-oborone-i-zashite-leningrada-vo-vremya-velikoj-otechestvennoj-vo/kirgizskaya-respublika/',
+    accessedAt: ACCESSED_F4_02,
+  },
+  {
+    id: 'spb-icp-toponymic-2024',
+    title: 'Итоги заседания Топонимической комиссии (29 марта 2024 года)',
+    publisher: 'Институт культурных программ (Санкт-Петербург)',
+    kind: 'official-report',
+    url: 'https://icp.kkult.gov.spb.ru/novosti/arkhiv-novostej-2024/862-itogi-zasedaniya-toponimicheskoj-komissii-3',
+    accessedAt: ACCESSED_F4_02,
+  },
 ];

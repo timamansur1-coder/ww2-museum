@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Chapter } from '../components/editorial/Chapter';
 import { ChapterNav } from '../components/editorial/ChapterNav';
+import { SourcesPanel } from '../components/ui/SourcesPanel';
+import type { Source } from '../types/history';
 import styles from './HallLayout.module.css';
 
 export interface HallChapter {
@@ -23,6 +25,8 @@ interface HallLayoutProps {
   aside?: { title: string; content: ReactNode };
   /** Тихий режим зала: больше воздуха, медленный ритм (Холокост, план 6.6) */
   quiet?: boolean;
+  /** Источники страницы для блока «Источники и архивные ссылки» */
+  sources?: readonly Source[];
 }
 
 /** Каркас опорного зала: шапка, оглавление (sticky на десктопе) и главы (план, 5.2–5.5). */
@@ -33,6 +37,7 @@ export function HallLayout({
   intro,
   aside,
   quiet = false,
+  sources = [],
 }: HallLayoutProps) {
   return (
     <div className={`${styles.hall} ${quiet ? styles.quiet : ''}`}>
@@ -65,6 +70,7 @@ export function HallLayout({
           </aside>
         )}
       </div>
+      <SourcesPanel sources={sources} />
     </div>
   );
 }

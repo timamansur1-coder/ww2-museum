@@ -10,7 +10,6 @@ const HALLS = [
   ['/map', 'map', 'Интерактивная карта'],
   ['/timeline', 'timeline', 'Хронология'],
   ['/figures', 'figures', 'Личности'],
-  ['/archive', 'archive', 'Архив и источники'],
 ] as const;
 
 const nav = () => screen.getByRole('navigation', { name: 'Залы музея', hidden: true });
@@ -54,6 +53,18 @@ describe('маршрутизация', () => {
     ).toBeTruthy();
     expect(router.state.location.pathname).toBe('/');
   });
+
+  it.each(['/archive', '/sources?type=memoir#source-x'])(
+    '%s — отдельного архива нет: перенаправление на главную',
+    async (path) => {
+      const { router } = renderWithRouter(path);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Вторая мировая война 1939–1945' }),
+      ).toBeTruthy();
+      expect(router.state.location.pathname).toBe('/');
+      expect(nav().querySelector('a[href="/archive"]')).toBeNull();
+    },
+  );
 
   it('неизвестный адрес — 404 внутри общего каркаса', () => {
     renderWithRouter('/no-such-hall');

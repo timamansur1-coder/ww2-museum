@@ -1,16 +1,21 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { formatDateRange } from '../utils/formatDate';
 import { SourceRef } from '../components/ui/SourceRef';
+import { SourcesPanel } from '../components/ui/SourcesPanel';
 import { content } from '../data';
 import { hasLocation, PERIODS, THEATERS, useMapState } from '../features/map/mapState';
 import { useMotion } from '../features/motion/MotionProvider';
-import { selectPublished } from '../utils/contentSelectors';
+import { pickSources, selectPublished } from '../utils/contentSelectors';
 import styles from './MapPage.module.css';
 
 const MapCanvas = lazy(() => import('../features/map/MapCanvas'));
 
 const PUBLISHED = selectPublished(content);
 const EVENTS = PUBLISHED.events;
+const SOURCES = pickSources(
+  PUBLISHED.sources,
+  EVENTS.flatMap((e) => e.sources),
+);
 // MapLibre 5+ работает только на WebGL2; без него карта заменяется списком
 const HAS_WEBGL2 = typeof WebGL2RenderingContext !== 'undefined';
 
@@ -144,6 +149,7 @@ export default function MapPage() {
           )}
         </div>
       </div>
+      <SourcesPanel sources={SOURCES} />
     </div>
   );
 }

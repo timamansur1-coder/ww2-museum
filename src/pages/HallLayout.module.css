@@ -100,3 +100,12 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+/* Карточки личностей внутри главы зала (Кыргызстан: «Герои Советского Союза») */
+.people {
+  display: grid;
+  gap: var(--space-5);
+  margin: var(--space-5) 0;
+  padding: 0;
+  list-style: none;
+}

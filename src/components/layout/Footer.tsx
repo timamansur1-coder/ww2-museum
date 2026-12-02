@@ -13,9 +13,6 @@ export function Footer() {
         <Link className={styles.footerLink} to="/figures">
           Личности
         </Link>
-        <Link className={styles.footerLink} to="/archive">
-          Архив и источники
-        </Link>
       </nav>
     </footer>
   );
