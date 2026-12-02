@@ -1,3 +1,5 @@
+import { MediaFigure } from '../components/ui/MediaFigure';
+import { mediaById } from '../data/media';
 import { HallLayout, type HallChapter } from './HallLayout';
 
 // Структура зала — PROJECT_MASTER_PLAN.md, 5.4. Без scroll-сцен, частиц и эффектов (план 6.6, F-HOL-4).
@@ -23,6 +25,7 @@ const CHAPTERS: HallChapter[] = [
     id: 'camps',
     title: 'Лагеря смерти',
     summary: 'Глава о лагерях смерти — сдержанно и только по источникам.',
+    content: <MediaFigure media={mediaById('holocaust-auschwitz-gate')} />,
   },
   {
     id: 'resistance',
@@ -40,7 +43,12 @@ const CHAPTERS: HallChapter[] = [
     title: 'Гражданское население в годы войны',
     summary: 'Судьба мирных жителей: оккупация, депортации, блокады и бомбардировки.',
   },
-  { id: 'memory', title: 'Память', summary: 'Мемориалы, архивы и сохранение свидетельств.' },
+  {
+    id: 'memory',
+    title: 'Память',
+    summary: 'Мемориалы, архивы и сохранение свидетельств.',
+    content: <MediaFigure media={mediaById('holocaust-berlin-memorial')} />,
+  },
 ];
 
 export default function HolocaustPage() {

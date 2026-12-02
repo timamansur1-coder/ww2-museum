@@ -1,3 +1,5 @@
+import { MediaFigure } from '../components/ui/MediaFigure';
+import { mediaById } from '../data/media';
 import { TimelineMini } from '../components/editorial/TimelineMini';
 import { HallLayout, type HallChapter } from './HallLayout';
 
@@ -18,11 +20,17 @@ const CHAPTERS: HallChapter[] = [
     title: 'Манхэттенский проект: люди и объекты',
     summary: 'Участники проекта и его основные объекты.',
   },
-  { id: 'trinity', title: 'Trinity', summary: 'Глава об испытании Trinity.' },
+  {
+    id: 'trinity',
+    title: 'Trinity',
+    summary: 'Глава об испытании Trinity.',
+    content: <MediaFigure media={mediaById('nuclear-trinity')} />,
+  },
   {
     id: 'hiroshima',
     title: 'Хиросима',
     summary: 'События и последствия для людей — сдержанно и только по источникам.',
+    content: <MediaFigure media={mediaById('nuclear-hiroshima-cloud')} />,
   },
   {
     id: 'nagasaki',
@@ -43,6 +51,7 @@ const CHAPTERS: HallChapter[] = [
     id: 'memory',
     title: 'Память и уроки',
     summary: 'Мемориалы, свидетельства и уроки ядерной эпохи.',
+    content: <MediaFigure media={mediaById('nuclear-genbaku-dome')} />,
   },
 ];
 

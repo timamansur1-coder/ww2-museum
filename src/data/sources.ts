@@ -19,6 +19,15 @@ const bse = (id: string, title: string, path: string): Source => ({
 });
 
 export const sources: Source[] = [
+  // Хранилище фотографий залов (F4-04): у каждого снимка своя страница File:… и лицензия — в media.ts
+  {
+    id: 'wikimedia-commons',
+    title: 'Wikimedia Commons — хранилище свободных медиафайлов',
+    publisher: 'Wikimedia Foundation',
+    kind: 'database',
+    url: 'https://commons.wikimedia.org/',
+    accessedAt: ACCESSED_F4_02,
+  },
   bse('bse-moscow-battle', 'Московская битва 1941–42', '110893/Московская'),
   // Та же статья БСЭ под другим адресом: копия 110893 обрывается на полуслове, здесь текст полный (F4-03)
   {

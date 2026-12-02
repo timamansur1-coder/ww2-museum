@@ -70,6 +70,7 @@ export default function FiguresPage() {
                     person={p}
                     categoryLabel={LABELS.get(p.category) ?? ''}
                     sources={sources}
+                    photo={PUBLISHED.media.find((m) => m.id === p.mediaIds[0])}
                   />
                 </li>
               )

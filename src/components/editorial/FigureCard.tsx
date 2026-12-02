@@ -1,6 +1,6 @@
 import { useId } from 'react';
-import type { Person, Source } from '../../types/history';
-import { Figure } from '../ui/Figure';
+import type { MediaItem, Person, Source } from '../../types/history';
+import { MediaFigure } from '../ui/MediaFigure';
 import { SourceRef } from '../ui/SourceRef';
 import styles from './editorial.module.css';
 
@@ -10,8 +10,8 @@ interface FigureCardProps {
   categoryLabel: string;
   /** Источники записи, уже найденные в реестре */
   sources: readonly Source[];
-  /** Фото только с лицензией; без него — плейсхолдер */
-  photo?: { src: string; alt: string; width: number; height: number };
+  /** Портрет из реестра медиа (с лицензией и атрибуцией); без него — плейсхолдер */
+  photo?: MediaItem | undefined;
 }
 
 /**
@@ -24,7 +24,7 @@ export function FigureCard({ person, categoryLabel, sources, photo }: FigureCard
     <article aria-labelledby={nameId} className={styles.figureCard}>
       <div className={styles.figurePortrait}>
         {photo ? (
-          <Figure {...photo} />
+          <MediaFigure media={photo} />
         ) : (
           <div className={styles.figureNoPhoto} aria-hidden="true">
             <span className="label">Без фотографии</span>
