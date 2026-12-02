@@ -237,6 +237,7 @@ const CHAPTERS: HallChapter[] = [
             произошло.
           </p>
         </Quote>
+        <MediaFigure media={mediaById('holocaust-sobibor-aerial')} />
       </>
     ),
   },

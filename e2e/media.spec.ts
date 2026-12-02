@@ -8,7 +8,7 @@ const PAGES = [
   { path: '/war', images: 11 },
   // + письмо Эйнштейна, Лос-Аламос, Нагасаки и портреты Оппенгеймера и Курчатова в маргиналиях
   { path: '/nuclear', images: 8 },
-  { path: '/holocaust', images: 5 },
+  { path: '/holocaust', images: 6 },
   // 4 снимка зала + портреты Панфилова, Шопокова, Пасько и Таранчиева в справках
   { path: '/kyrgyzstan', images: 8 },
   { path: '/figures', images: 18 },

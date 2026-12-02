@@ -462,6 +462,21 @@ export const media: MediaItem[] = [
     height: 903,
   },
   {
+    id: 'holocaust-sobibor-aerial',
+    src: '/images/holocaust/sobibor-aerial.jpg',
+    alt: 'Аэрофотоснимок: лесной массив, железная дорога и территория лагеря Собибор',
+    caption:
+      'Аэрофотоснимок района Собибора с лагерем и его окрестностями. Между 1943 и 1944 годами.',
+    author: 'Национальный архив США (NARA); коллекция USHMM',
+    year: '1943–1944',
+    sourceId: 'wikimedia-commons',
+    license: 'Общественное достояние',
+    pageUrl:
+      'https://commons.wikimedia.org/wiki/File:An_aerial_photo_of_the_Sobibor_area_showing_the_camp_and_its_immediate_surroundings.jpg',
+    width: 924,
+    height: 1158,
+  },
+  {
     id: 'holocaust-wannsee-house',
     src: '/images/holocaust/wannsee-house.jpg',
     alt: 'Вилла с садом на берегу озера',
