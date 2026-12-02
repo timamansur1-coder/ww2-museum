@@ -29,7 +29,10 @@ test.describe('/map — интерактивная карта', () => {
     await expect(midway).toHaveAttribute('aria-pressed', 'true');
     const detail = page.getByRole('article', { name: 'Битва за Мидуэй' });
     await expect(detail).toContainText('Атолл Мидуэй');
-    await expect(detail.getByRole('link')).toHaveAttribute('href', '/archive#source-nww2m-midway');
+    await expect(detail.getByRole('link')).toHaveAttribute(
+      'href',
+      '/map?event=battle-of-midway#source-nww2m-midway',
+    );
     await page.goto('/map?event=surrender-of-japan');
     await expect(page.getByRole('article', { name: 'Капитуляция Японии' })).toBeVisible();
   });

@@ -27,6 +27,5 @@ export const ROUTES = [
   { path: '/map', theme: 'map', h1: 'Интерактивная карта' },
   { path: '/timeline', theme: 'timeline', h1: 'Хронология' },
   { path: '/figures', theme: 'figures', h1: 'Личности' },
-  { path: '/archive', theme: 'archive', h1: 'Архив и источники' },
   { path: '/no-such-hall', theme: 'home', h1: 'Такого зала нет' },
 ] as const;

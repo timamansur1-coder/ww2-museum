@@ -1,6 +1,11 @@
 import { MediaFigure } from '../components/ui/MediaFigure';
 import { mediaById } from '../data/media';
+import { content } from '../data';
+import { pickSources, selectPublished } from '../utils/contentSelectors';
 import { HallLayout, type HallChapter } from './HallLayout';
+
+// В зале пока только фотографии: их хранилище — единственный источник страницы
+const SOURCES = pickSources(selectPublished(content).sources, ['wikimedia-commons']);
 
 // Структура зала — PROJECT_MASTER_PLAN.md, 5.4. Без scroll-сцен, частиц и эффектов (план 6.6, F-HOL-4).
 // Терминология — строго по USHMM / Яд Вашем (F-HOL-3). Аннотации описывают устройство глав, не историю.
@@ -62,6 +67,7 @@ export default function HolocaustPage() {
         </p>
       }
       chapters={CHAPTERS}
+      sources={SOURCES}
       quiet
     />
   );

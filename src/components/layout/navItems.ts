@@ -7,5 +7,4 @@ export const NAV_ITEMS = [
   { href: '/map', label: 'Карта' },
   { href: '/timeline', label: 'Хронология' },
   { href: '/figures', label: 'Личности' },
-  { href: '/archive', label: 'Архив и источники' },
 ] as const;

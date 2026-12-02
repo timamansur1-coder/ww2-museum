@@ -9,11 +9,16 @@ import {
   useTimelineState,
   type TimelineMode,
 } from '../features/timeline/timelineState';
-import { selectPublished } from '../utils/contentSelectors';
+import { SourcesPanel } from '../components/ui/SourcesPanel';
+import { pickSources, selectPublished } from '../utils/contentSelectors';
 
 const TimelineCanvas = lazy(() => import('../features/timeline/TimelineCanvas'));
 
 const PUBLISHED = selectPublished(content);
+const SOURCES = pickSources(
+  PUBLISHED.sources,
+  PUBLISHED.events.flatMap((e) => e.sources),
+);
 const HAS_WEBGL2 = typeof WebGL2RenderingContext !== 'undefined';
 
 const MODES: readonly { id: TimelineMode; label: string }[] = [
@@ -101,6 +106,7 @@ export default function TimelinePage() {
         onYear={t.setYear}
         onSelect={t.select}
       />
+      <SourcesPanel sources={SOURCES} />
     </div>
   );
 }
