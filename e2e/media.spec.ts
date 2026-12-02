@@ -4,12 +4,14 @@ import { expect, test } from './fixtures';
 // Архивные фотографии залов и портреты «Личностей» (F4-04): каждая реально загружается,
 // у каждой подпись с лицензией и ссылкой на страницу файла, axe без critical/serious.
 const PAGES = [
-  { path: '/war', images: 5 },
-  { path: '/nuclear', images: 3 },
-  { path: '/holocaust', images: 2 },
-  // + портреты Панфилова и Пасько в карточках главы «Герои Советского Союза» (F5-01)
-  { path: '/kyrgyzstan', images: 5 },
-  { path: '/figures', images: 17 },
+  // F5-02: + портреты лидеров в главе «Главные личности»
+  { path: '/war', images: 11 },
+  // + письмо Эйнштейна, Лос-Аламос, Нагасаки и портреты Оппенгеймера и Курчатова в маргиналиях
+  { path: '/nuclear', images: 8 },
+  { path: '/holocaust', images: 5 },
+  // 4 снимка зала + портреты Панфилова, Шопокова, Пасько и Таранчиева в справках
+  { path: '/kyrgyzstan', images: 8 },
+  { path: '/figures', images: 18 },
 ] as const;
 
 for (const p of PAGES) {
@@ -42,7 +44,8 @@ for (const p of PAGES) {
         .toBeGreaterThan(0);
     }
 
-    const captions = page.locator('main figure figcaption');
+    // Только подписи к снимкам: цитата Quote — тоже <figure>, но без <img>
+    const captions = page.locator('main figure:has(img) figcaption');
     await expect(captions).toHaveCount(p.images);
     for (const caption of await captions.all()) {
       await expect(caption).toContainText(/Лицензия: (Общественное достояние|CC BY)/);

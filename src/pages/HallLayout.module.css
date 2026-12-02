@@ -21,62 +21,124 @@
   margin-bottom: 0;
 }
 
-.status {
-  margin: var(--space-5) 0 0;
-  font-family: var(--font-utility);
-  font-size: var(--fs-caption);
-  color: var(--color-text-meta);
-}
-
 .body {
   display: grid;
   gap: var(--space-6);
 }
 
+/* Узкий экран: оглавление — сверху, хронология — после глав (порядок в одном потоке) */
+.rail {
+  display: contents;
+}
+
 .nav,
-.chapters {
+.chapters,
+.timeline {
   min-width: 0; /* строка оглавления прокручивается сама, а не растягивает страницу */
 }
 
-.summary {
-  color: var(--color-text-muted);
+.nav {
+  order: 0;
 }
 
-/* Боковая колонка */
-.aside {
-  min-width: 0;
+.chapters {
+  order: 1;
 }
 
-.asideTitle {
+.timeline {
+  order: 2;
+}
+
+.timelineTitle {
   margin-bottom: var(--space-5);
   font-size: var(--fs-h3);
 }
 
-@media (min-width: 900px) {
+/* Разворот главы: текст и маргиналии */
+.spread {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.text {
+  min-width: 0;
+  max-width: var(--measure);
+}
+
+.text > :last-child {
+  margin-bottom: 0;
+}
+
+.refs {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-5) 0 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--color-line);
+  list-style: none;
+}
+
+.mapLink {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+}
+
+.margin {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+  max-width: var(--measure);
+  container-type: inline-size; /* карточки личностей подстраиваются под ширину поля */
+}
+
+/* Широкий экран: трёхколоночный экспозиционный разворот */
+@media (min-width: 1100px) {
+  .hall {
+    max-width: 1800px;
+  }
+
   .body {
-    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-columns: 14rem minmax(0, 1fr);
     gap: var(--space-8);
   }
 
-  .nav {
-    align-self: stretch;
+  .rail {
+    display: grid;
+    align-content: start;
+    gap: var(--space-8);
+    position: sticky;
+    top: calc(var(--header-h) + var(--space-5));
+    align-self: start;
+    max-height: calc(100vh - var(--header-h) - var(--space-7));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-left: 5px; /* точки хронологии выступают за линию на 4px — не обрезать */
   }
 
-  .withAside .aside {
-    grid-column: 2;
+  .timelineTitle {
+    font-size: var(--fs-body);
+  }
+
+  .spread {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+    gap: var(--space-8);
+    align-items: start;
+  }
+
+  .margin {
+    padding-left: var(--space-6);
+    border-left: 1px solid var(--color-line);
   }
 }
 
-@media (min-width: 1200px) {
-  .withAside {
-    grid-template-columns: 15rem minmax(0, 1fr) 18rem;
+@media (min-width: 1500px) {
+  .body {
+    grid-template-columns: 16rem minmax(0, 1fr);
   }
 
-  .withAside .aside {
-    grid-column: 3;
-    align-self: start;
-    position: sticky;
-    top: calc(var(--header-h) + var(--space-5));
+  .spread {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
   }
 }
 

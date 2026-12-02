@@ -5,9 +5,9 @@ import { expect, KYRGYZ_PUBLISHED, test } from './fixtures';
 
 const HALLS = [
   { path: '/war', chapters: 7, middle: 'course' },
-  { path: '/nuclear', chapters: 9, middle: 'hiroshima' },
-  { path: '/holocaust', chapters: 10, middle: 'camps' },
-  { path: '/kyrgyzstan', chapters: 8, middle: 'evacuation' },
+  { path: '/nuclear', chapters: 8, middle: 'hiroshima' },
+  { path: '/holocaust', chapters: 8, middle: 'camps' },
+  { path: '/kyrgyzstan', chapters: 5, middle: 'evacuation' },
 ] as const;
 
 for (const hall of HALLS) {
@@ -61,34 +61,58 @@ for (const hall of HALLS) {
   });
 }
 
-test('/nuclear: мини-хронология показывает пустое состояние', async ({ page }) => {
+// F5-02: заглушки убраны — у каждой главы есть текст с источниками, у каждого зала — хронология
+for (const hall of HALLS) {
+  test(`${hall.path}: без заглушек; у глав текст и источники; хронология заполнена`, async ({
+    page,
+  }) => {
+    await page.goto(hall.path);
+    const main = page.locator('main');
+    for (const stub of ['по мере проверки', 'ещё не опубликованы', 'пока не внесены', 'Глава о ']) {
+      await expect(main.getByText(stub)).toHaveCount(0);
+    }
+    const timeline = page.getByRole('complementary', { name: /^Хронология/ });
+    await expect(timeline.getByRole('listitem').first()).toBeVisible();
+    for (const id of await main
+      .locator('section[aria-labelledby]')
+      .filter({ has: page.getByRole('heading', { level: 2 }) })
+      .evaluateAll((els) => els.map((el) => el.id))) {
+      const chapter = page.locator(`section#${id}`);
+      await expect(chapter.locator('p').first(), id).not.toBeEmpty();
+      await expect(chapter.locator('a[href*="#source-"]').first(), id).toBeAttached();
+    }
+  });
+}
+
+test('desktop ≥ 1100px: три колонки — оглавление слева, маргиналии справа от текста', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'на узком экране — один поток');
   await page.goto('/nuclear');
-  const aside = page.getByRole('complementary', { name: 'Хронология проекта' });
-  await expect(aside).toContainText('События хронологии ещё не опубликованы');
-  await expect(aside.getByRole('list')).toHaveCount(0);
+  const nav = await page.getByRole('navigation', { name: 'Главы зала' }).boundingBox();
+  const text = await page.locator('#trinity p').first().boundingBox();
+  const margin = await page.locator('#trinity figure').first().boundingBox();
+  expect(nav && text && margin).toBeTruthy();
+  if (!nav || !text || !margin) return;
+  expect(nav.x + nav.width).toBeLessThanOrEqual(text.x);
+  expect(text.x + text.width).toBeLessThanOrEqual(margin.x);
 });
 
-test('/kyrgyzstan: герои — в главе «Герои», Алтыбасарова — в «Эвакуации», Таранчиев скрыт', async ({
+test('/kyrgyzstan: все 8 личностей — Панфилов в «Мобилизации», Алтыбасарова в «Эвакуации», герои в «Героях»', async ({
   page,
 }) => {
   await page.goto('/kyrgyzstan');
-  for (const name of KYRGYZ_PUBLISHED.filter((n) => n !== 'Токтогон Алтыбасарова')) {
-    await expect(page.locator('#heroes').getByRole('article', { name })).toHaveCount(1);
+  const placed: Record<string, string> = {
+    'Иван Васильевич Панфилов': '#mobilization',
+    'Токтогон Алтыбасарова': '#evacuation',
+  };
+  for (const name of KYRGYZ_PUBLISHED) {
+    await expect(
+      page.locator(placed[name] ?? '#heroes').getByRole('article', { name }),
+      name,
+    ).toHaveCount(1);
   }
-  await expect(
-    page.locator('#evacuation').getByRole('article', { name: 'Токтогон Алтыбасарова' }),
-  ).toHaveCount(1);
-  await expect(page.getByRole('article', { name: 'Исмаилбек Таранчиев' })).toHaveCount(0);
-});
-
-test('/kyrgyzstan: стена памяти без имён показывает пояснение и не выдумывает источник', async ({
-  page,
-}) => {
-  await page.goto('/kyrgyzstan');
-  const memorial = page.getByRole('region', { name: 'Стена памяти' });
-  await expect(memorial).toContainText('Имена пока не внесены');
-  await expect(memorial.getByRole('list')).toHaveCount(0);
-  await expect(memorial.locator('cite')).toHaveCount(0);
 });
 
 test('/holocaust: без scroll-сцен, пинов и анимированного зерна', async ({ page }) => {
