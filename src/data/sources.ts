@@ -20,6 +20,11 @@ const bse = (id: string, title: string, path: string): Source => ({
 
 export const sources: Source[] = [
   bse('bse-moscow-battle', 'Московская битва 1941–42', '110893/Московская'),
+  // Та же статья БСЭ под другим адресом: копия 110893 обрывается на полуслове, здесь текст полный (F4-03)
+  {
+    ...bse('bse-moscow-battle-full', 'Московская битва 1941–42 (полный текст статьи)', '166560/'),
+    accessedAt: ACCESSED_F4_02,
+  },
   bse('bse-stalingrad-battle', 'Сталинградская битва 1942–43', '135501'),
   bse('bse-kursk-battle', 'Курская битва 1943', '101276/Курская'),
   bse('bse-zhukov', 'Жуков Георгий Константинович', '87502/Жуков'),

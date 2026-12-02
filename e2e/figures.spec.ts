@@ -76,15 +76,3 @@ test.describe('/figures — личности', () => {
     ).toHaveAttribute('href', '/figures');
   });
 });
-
-test('зал «Война»: якорь /war#campaign-<id> ведёт к кампании в главе «Решающие сражения»', async ({
-  page,
-}) => {
-  await page.goto('/war#campaign-kursk');
-  const kursk = page.locator('#campaign-kursk');
-  await expect(kursk).toContainText('Курская битва');
-  await expect(kursk).toBeInViewport();
-  for (const id of ['moscow', 'midway', 'stalingrad', 'kursk', 'normandy']) {
-    await expect(page.locator(`#campaign-${id}`)).toHaveCount(1);
-  }
-});

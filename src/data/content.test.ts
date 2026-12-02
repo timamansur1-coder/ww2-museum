@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGNS } from '../scenes/decisive-battles/timeline';
 import { validateContent } from '../utils/validateContent';
+import { campaignChapters } from './campaignChapters';
 import { content } from './index';
 
 describe('реестр контента', () => {
@@ -43,6 +44,20 @@ describe('реестр контента', () => {
       expect(p.sources.length, p.id).toBeGreaterThan(0);
       expect(p.country.trim(), p.id).not.toBe('');
       expect(p.verified, p.id).toBe(true);
+    }
+  });
+
+  it('главы пяти кампаний /war: у каждой — три части очерка и источники из реестра', () => {
+    const ids = new Set(content.sources.map((s) => s.id));
+    for (const c of CAMPAIGNS) {
+      const chapter = campaignChapters[c.id];
+      expect(chapter, c.id).toBeDefined();
+      if (!chapter) continue;
+      for (const part of [chapter.background, chapter.course, chapter.significance]) {
+        expect(part.length, c.id).toBeGreaterThan(0);
+      }
+      for (const id of [...chapter.sources, ...chapter.fact.sources]) expect(ids, id).toContain(id);
+      expect(content.events.find((e) => e.id === c.eventId)?.verified, c.id).toBe(true);
     }
   });
 });
