@@ -3,16 +3,59 @@ import { expect, ROUTES, test } from './fixtures';
 const NOT_FOUND = 'Такого зала нет';
 
 test.describe('/archive — архив и источники', () => {
-  test('методология, пустой реестр и счётчик', async ({ page }) => {
+  test('методология и реестр с карточками-якорями source-<id>', async ({ page }) => {
     await page.goto('/archive');
     for (const title of ['Как проверяются факты', 'Статус проверки', 'Изображения и лицензии']) {
       await expect(page.getByRole('heading', { level: 3, name: title })).toBeVisible();
     }
-    await expect(page.getByRole('status')).toHaveText('Записей в реестре: 0');
-    await expect(
-      page.getByText('Реестр источников находится на этапе верификации', { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText(/^Найдено: \d+$/);
+    const cards = page.locator('li[id^="source-"]');
+    expect(await cards.count()).toBeGreaterThanOrEqual(12);
+    await expect(page.locator('#source-nara-surrender-of-japan')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('поиск по шифру и фильтр по типу сужают реестр; пустой результат — сообщение', async ({
+    page,
+  }) => {
+    await page.goto('/archive');
+    await page.getByRole('searchbox', { name: /Поиск по названию/ }).fill('Record Group 218');
+    await expect(page.getByRole('status')).toHaveText('Найдено: 1');
+    await expect(page.locator('#source-nara-surrender-of-japan')).toBeVisible();
+    await page.getByLabel('Тип источника').selectOption('memoir');
+    await expect(page.getByRole('status')).toHaveText('Найдено: 0');
+    await expect(page.getByText('По запросу ничего не найдено', { exact: false })).toBeVisible();
+  });
+
+  test('DocumentViewer: открытие, метаданные, Escape, возврат фокуса и блокировка прокрутки', async ({
+    page,
+  }) => {
+    await page.goto('/archive');
+    const open = page.getByRole('button', { name: /Открыть карточку: Surrender of Japan/ });
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: /Surrender of Japan/ });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute('aria-modal', 'true');
+    await expect(dialog).toContainText('Record Group 218');
+    await expect(page).toHaveURL(/source=nara-surrender-of-japan/);
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
+    await expect(dialog.getByRole('button', { name: 'Закрыть' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Закрыть' })).toBeFocused(); // фокус по кругу
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+    await expect(page).not.toHaveURL(/source=/);
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('');
+  });
+
+  test('ссылка ?source=<id> сразу открывает карточку; клик по фону закрывает', async ({ page }) => {
+    await page.goto('/archive?source=bse-stalingrad-battle');
+    const dialog = page.getByRole('dialog', { name: /Сталинградская битва/ });
+    await expect(dialog).toContainText('Большая советская энциклопедия');
+    await page.mouse.click(5, 400);
+    await expect(dialog).toHaveCount(0);
   });
 
   test('поиск и фильтр пишутся в URL и восстанавливаются по ссылке; мусор игнорируется', async ({

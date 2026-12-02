@@ -218,3 +218,24 @@
     gap: var(--space-7);
   }
 }
+
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+}
+
+/* Восемь залов: на средних экранах номера пунктов скрыты, чтобы меню шло в одну строку */
+@media (min-width: 900px) and (max-width: 1439px) {
+  .navIndex {
+    display: none;
+  }
+
+  .navList {
+    gap: 0 var(--space-4);
+  }
+}
+
+.brandTitle {
+  white-space: nowrap;
+}

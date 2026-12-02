@@ -63,6 +63,8 @@ export interface Person {
   /** Годы жизни текстом, как в источнике */
   years: string;
   role: string;
+  /** Раздел страницы «Личности» */
+  category: 'commander' | 'front-hero' | 'science-politics';
   bio: string;
   mediaIds: MediaId[];
   sources: SourceId[];

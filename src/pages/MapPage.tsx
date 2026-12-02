@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react';
+import { formatDateRange } from '../utils/formatDate';
 import { SourceRef } from '../components/ui/SourceRef';
 import { content } from '../data';
 import { hasLocation, PERIODS, THEATERS, useMapState } from '../features/map/mapState';
@@ -116,7 +117,7 @@ export default function MapPage() {
                     aria-pressed={e.id === map.eventId}
                     onClick={() => map.select(e.id === map.eventId ? null : e.id)}
                   >
-                    <span className="label">{e.date}</span>
+                    <span className="label">{formatDateRange(e.date, e.endDate)}</span>
                     <span>{e.title}</span>
                     {!e.location && <span className={styles.meta}>без координат</span>}
                   </button>
@@ -129,7 +130,7 @@ export default function MapPage() {
         <div aria-live="polite">
           {selected && (
             <article className={styles.detail} aria-labelledby="map-event-title">
-              <p className="label">{selected.date}</p>
+              <p className="label">{formatDateRange(selected.date, selected.endDate)}</p>
               <h2 id="map-event-title" className={styles.h2}>
                 {selected.title}
               </h2>

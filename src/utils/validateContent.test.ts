@@ -41,6 +41,7 @@ const person: Person = {
   name: 'Тест',
   years: '—',
   role: 'Тест',
+  category: 'commander',
   bio: 'Тест',
   mediaIds: [],
   sources: ['test-src'],

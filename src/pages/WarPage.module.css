@@ -1,0 +1,34 @@
+/* Глава «Решающие сражения»: пять кампаний с якорями из сцены на главной */
+.campaigns {
+  display: grid;
+  gap: var(--space-5);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.campaign {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+  scroll-margin-top: var(--space-9);
+}
+
+.campaign p:last-of-type {
+  margin-bottom: var(--space-2);
+}
+
+.name {
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-h3);
+}
+
+.dates {
+  margin-bottom: var(--space-2);
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  color: var(--color-text);
+}
+
+.pending {
+  color: var(--color-text-meta);
+}
