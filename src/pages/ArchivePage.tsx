@@ -1,10 +1,8 @@
-import { useEffect } from 'react';
-import { useLocation } from 'react-router';
 import { content } from '../data';
 import styles from '../features/archive/Archive.module.css';
 import { KIND_LABELS, SOURCE_TYPES, useArchiveState } from '../features/archive/archiveState';
 import { DocumentViewer } from '../features/archive/DocumentViewer';
-import { useMotion } from '../features/motion/MotionProvider';
+import { useHashScroll } from '../features/motion/useHashScroll';
 import { selectPublished } from '../utils/contentSelectors';
 
 const SOURCES = selectPublished(content).sources;
@@ -27,17 +25,9 @@ const METHOD = [
 
 export default function ArchivePage() {
   const a = useArchiveState(SOURCES);
-  const { hash } = useLocation();
-  const { lenis, reduced } = useMotion();
+  // Переход из зала по ссылке источника: прокрутка к карточке и её подсветка
+  const hash = useHashScroll();
   const target = hash.startsWith('#source-') ? hash.slice(1) : null;
-
-  // Переход из зала по ссылке источника: прокрутить к карточке (react-router сам к якорю не ведёт)
-  useEffect(() => {
-    const el = target ? document.getElementById(target) : null;
-    if (!el) return;
-    if (lenis.current) lenis.current.scrollTo(el, { offset: -96, immediate: reduced });
-    else el.scrollIntoView({ block: 'start' });
-  }, [target, lenis, reduced]);
 
   return (
     <div className={`page ${styles.page}`}>
@@ -125,8 +115,13 @@ export default function ArchivePage() {
                   {s.publisher}
                   {s.reference && ` · ${s.reference}`}
                 </p>
-                <button type="button" className={styles.open} onClick={() => a.openSource(s.id)}>
-                  Открыть карточку<span className="visually-hidden">: {s.title}</span>
+                <button
+                  type="button"
+                  className={styles.open}
+                  aria-label={`Открыть карточку: ${s.title}`}
+                  onClick={() => a.openSource(s.id)}
+                >
+                  Открыть карточку
                 </button>
               </li>
             ))}

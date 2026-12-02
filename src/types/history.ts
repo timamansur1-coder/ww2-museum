@@ -62,7 +62,11 @@ export interface Person {
   name: string;
   /** Годы жизни текстом, как в источнике */
   years: string;
+  /** Страна, которой человек служил в годы войны */
+  country: string;
   role: string;
+  /** Раздел страницы «Личности» (значение ?category=) */
+  category: 'leaders' | 'commanders' | 'heroes-and-science';
   bio: string;
   mediaIds: MediaId[];
   sources: SourceId[];
@@ -75,10 +79,16 @@ export interface MediaItem {
   src: string;
   alt: string;
   caption: string;
-  author?: string;
+  /** Автор снимка и архив, как на странице файла */
+  author: string;
+  /** Год или период съёмки */
+  year: string;
   sourceId: SourceId;
   /** Лицензия обязательна: без неё изображение не публикуется */
   license: string;
+  licenseUrl?: string;
+  /** Страница файла (File:…) на Wikimedia Commons */
+  pageUrl: string;
   width: number;
   height: number;
 }

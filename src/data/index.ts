@@ -1,11 +1,15 @@
 import type { ContentRegistry } from '../types/history';
+import { events } from './events';
+import { figures } from './figures';
+import { media } from './media';
+import { sources } from './sources';
 
 // Реестр наполняется только материалами с проверяемым источником (см. CONTENT_GUIDE).
-// Сейчас пуст намеренно: исторический контент ещё не собран и не проверен.
+// События и биографии публикуются в production только с verified: true (сверка владельцем).
 export const content: ContentRegistry = {
-  sources: [],
+  sources,
   facts: [],
-  events: [],
-  people: [],
-  media: [],
+  events,
+  people: figures,
+  media,
 };

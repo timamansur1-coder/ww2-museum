@@ -9,6 +9,7 @@ const HALLS = [
   ['/kyrgyzstan', 'kyrgyzstan', 'Кыргызстан в годы войны'],
   ['/map', 'map', 'Интерактивная карта'],
   ['/timeline', 'timeline', 'Хронология'],
+  ['/figures', 'figures', 'Личности'],
   ['/archive', 'archive', 'Архив и источники'],
 ] as const;
 

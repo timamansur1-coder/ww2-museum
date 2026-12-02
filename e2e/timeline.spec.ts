@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 const tab = (page: Page, year: number) => page.getByRole('tab', { name: String(year) });
+const yearItems = (page: Page) => page.getByRole('tabpanel').getByRole('listitem');
 const canvas = (page: Page) =>
   page.getByRole('img', { name: /Пространственная хронология/ }).locator('canvas');
 
@@ -16,7 +17,9 @@ async function seriousViolations(page: Page) {
 }
 
 test.describe('/timeline — хронология', () => {
-  test('3D по умолчанию: сцена отрисована, пустое состояние, шкала 1939–1945', async ({ page }) => {
+  test('3D по умолчанию: сцена отрисована, события 1939 года, шкала 1939–1945', async ({
+    page,
+  }) => {
     await page.goto('/timeline');
     await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', '3d');
     await expect(canvas(page)).toBeVisible();
@@ -30,9 +33,7 @@ test.describe('/timeline — хронология', () => {
       '1945',
     ]);
     await expect(tab(page, 1939)).toHaveAttribute('aria-selected', 'true');
-    await expect(
-      page.getByText('События хронологии ещё не опубликованы', { exact: false }),
-    ).toBeVisible();
+    await expect(yearItems(page)).toHaveText([/Нападение Германии на Польшу/]);
     await expect(page.getByRole('button', { name: 'Предыдущий год' })).toBeDisabled();
     expect(await seriousViolations(page)).toEqual([]);
   });
@@ -56,6 +57,25 @@ test.describe('/timeline — хронология', () => {
     await page.getByRole('button', { name: 'Следующий год' }).click();
     await expect(page).toHaveURL(/year=1940/);
     await expect(tab(page, 1940)).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('узлы событий по годам 1939–1945 и выбор события пишет ?event=', async ({ page }) => {
+    await page.goto('/timeline');
+    const perYear = { 1939: 1, 1940: 1, 1941: 3, 1942: 4, 1943: 1, 1944: 1, 1945: 5 };
+    for (const [year, count] of Object.entries(perYear)) {
+      await tab(page, Number(year)).click();
+      await expect(yearItems(page), year).toHaveCount(count);
+    }
+    await tab(page, 1943).click();
+    await yearItems(page)
+      .getByRole('button', { name: /Курская битва/ })
+      .click();
+    await expect(page).toHaveURL(
+      /year=1943.*event=battle-of-kursk|event=battle-of-kursk.*year=1943/,
+    );
+    await expect(page.getByRole('article', { name: 'Курская битва' })).toContainText(
+      'Курского выступа',
+    );
   });
 
   test('ссылка ?year= открывает нужный год; мусор даёт 1939', async ({ page }) => {

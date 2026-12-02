@@ -9,9 +9,14 @@ export function Footer() {
         Каждый факт экспозиции сопровождается ссылкой на источник. Изображения публикуются только с
         проверенной лицензией и указанием автора.
       </p>
-      <Link className={styles.footerLink} to="/archive">
-        Архив и источники
-      </Link>
+      <nav aria-label="Справочные разделы" className={styles.footerLinks}>
+        <Link className={styles.footerLink} to="/figures">
+          Личности
+        </Link>
+        <Link className={styles.footerLink} to="/archive">
+          Архив и источники
+        </Link>
+      </nav>
     </footer>
   );
 }

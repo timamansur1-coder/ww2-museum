@@ -8,6 +8,8 @@ export interface HallChapter {
   title: string;
   /** Нейтральная аннотация о том, что будет в главе. Не исторический текст. */
   summary: string;
+  /** Материалы главы под аннотацией (например, список кампаний с якорями) */
+  content?: ReactNode;
 }
 
 interface HallLayoutProps {
@@ -50,6 +52,7 @@ export function HallLayout({
           {chapters.map((chapter, i) => (
             <Chapter key={chapter.id} id={chapter.id} number={i + 1} title={chapter.title}>
               <p className={styles.summary}>{chapter.summary}</p>
+              {chapter.content}
             </Chapter>
           ))}
         </div>

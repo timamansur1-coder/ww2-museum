@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react';
+import { formatDateRange } from '../../utils/formatDate';
 import { SourceRef } from '../../components/ui/SourceRef';
 import type { Source, WarEvent } from '../../types/history';
 import { YEARS, type Year } from './timelineState';
@@ -97,7 +98,7 @@ export function Timeline2D({
                     aria-pressed={e.id === selected?.id}
                     onClick={() => onSelect(e.id === selected?.id ? null : e.id)}
                   >
-                    <span className="label">{e.date}</span>
+                    <span className="label">{formatDateRange(e.date, e.endDate)}</span>
                     <span>{e.title}</span>
                   </button>
                 </li>
@@ -109,7 +110,7 @@ export function Timeline2D({
         <div aria-live="polite">
           {selected && (
             <article className={styles.detail} aria-labelledby="timeline-event-title">
-              <p className="label">{selected.date}</p>
+              <p className="label">{formatDateRange(selected.date, selected.endDate)}</p>
               <h2 id="timeline-event-title" className={styles.h2}>
                 {selected.title}
               </h2>

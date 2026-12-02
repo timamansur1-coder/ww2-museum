@@ -1,3 +1,5 @@
+import { MediaFigure } from '../components/ui/MediaFigure';
+import { mediaById } from '../data/media';
 import { NameWall } from '../components/memorial/NameWall';
 import { HallLayout, type HallChapter } from './HallLayout';
 import styles from './HallLayout.module.css';
@@ -40,7 +42,17 @@ const CHAPTERS: HallChapter[] = [
     title: 'Документы',
     summary: 'Архивные документы с описанием и источником.',
   },
-  { id: 'memory', title: 'Память', summary: 'Мемориалы и сохранение памяти.' },
+  {
+    id: 'memory',
+    title: 'Память',
+    summary: 'Мемориалы и сохранение памяти.',
+    content: (
+      <>
+        <MediaFigure media={mediaById('kyrgyzstan-victory-square')} />
+        <MediaFigure media={mediaById('kyrgyzstan-panfilov-statue')} />
+      </>
+    ),
+  },
 ];
 
 export default function KyrgyzstanPage() {

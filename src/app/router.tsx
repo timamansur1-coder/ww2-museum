@@ -11,6 +11,7 @@ const HolocaustPage = lazy(() => import('../pages/HolocaustPage'));
 const KyrgyzstanPage = lazy(() => import('../pages/KyrgyzstanPage'));
 const MapPage = lazy(() => import('../pages/MapPage'));
 const TimelinePage = lazy(() => import('../pages/TimelinePage'));
+const FiguresPage = lazy(() => import('../pages/FiguresPage'));
 const ArchivePage = lazy(() => import('../pages/ArchivePage'));
 
 interface RouteHandle {
@@ -59,6 +60,7 @@ export const routes: RouteObject[] = [
       hall('kyrgyzstan', 'kyrgyzstan', KyrgyzstanPage),
       hall('map', 'map', MapPage),
       hall('timeline', 'timeline', TimelinePage),
+      hall('figures', 'figures', FiguresPage),
       hall('archive', 'archive', ArchivePage),
       { path: 'sources', element: <LegacySourcesRedirect /> },
       { path: '*', element: <NotFoundPage />, handle: { theme: 'home' } satisfies RouteHandle },
