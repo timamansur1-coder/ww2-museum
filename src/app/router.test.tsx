@@ -7,8 +7,7 @@ const HALLS = [
   ['/nuclear', 'nuclear', 'Ядерный проект'],
   ['/holocaust', 'holocaust', 'Холокост'],
   ['/kyrgyzstan', 'kyrgyzstan', 'Кыргызстан в годы войны'],
-  ['/map', 'map', 'Интерактивная карта'],
-  ['/timeline', 'timeline', 'Хронология'],
+  ['/map', 'map', 'Карта и хронология'],
   ['/figures', 'figures', 'Личности'],
 ] as const;
 
@@ -65,6 +64,16 @@ describe('маршрутизация', () => {
       expect(nav().querySelector('a[href="/archive"]')).toBeNull();
     },
   );
+
+  it('/timeline — перенаправление на /map с тем же query и якорем', async () => {
+    const { router } = renderWithRouter('/timeline?year=1943&event=battle-of-kursk#source-x');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Карта и хронология' }),
+    ).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/map');
+    expect(router.state.location.search).toBe('?year=1943&event=battle-of-kursk');
+    expect(router.state.location.hash).toBe('#source-x');
+  });
 
   it('неизвестный адрес — 404 внутри общего каркаса', () => {
     renderWithRouter('/no-such-hall');

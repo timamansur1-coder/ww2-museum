@@ -24,8 +24,7 @@ export const ROUTES = [
   { path: '/nuclear', theme: 'nuclear', h1: 'Ядерный проект' },
   { path: '/holocaust', theme: 'holocaust', h1: 'Холокост' },
   { path: '/kyrgyzstan', theme: 'kyrgyzstan', h1: 'Кыргызстан в годы войны' },
-  { path: '/map', theme: 'map', h1: 'Интерактивная карта' },
-  { path: '/timeline', theme: 'timeline', h1: 'Хронология' },
+  { path: '/map', theme: 'map', h1: 'Карта и хронология' },
   { path: '/figures', theme: 'figures', h1: 'Личности' },
   { path: '/no-such-hall', theme: 'home', h1: 'Такого зала нет' },
 ] as const;

@@ -152,7 +152,6 @@ test('главная: «Залы музея» — четыре кадра I–IV
   const tools = halls.getByRole('navigation', { name: 'Карта и хронология' }).getByRole('link');
   expect(await tools.evaluateAll((els) => els.map((el) => el.getAttribute('href')))).toEqual([
     '/map',
-    '/timeline',
   ]);
 
   await halls.getByRole('link', { name: /Кыргызстан в годы войны/ }).click();
