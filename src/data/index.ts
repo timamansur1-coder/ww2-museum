@@ -4,7 +4,7 @@ import { figures } from './figures';
 import { sources } from './sources';
 
 // Реестр наполняется только материалами с проверяемым источником (см. CONTENT_GUIDE).
-// События и биографии — verified: false до сверки владельцем: в production не публикуются.
+// События и биографии публикуются в production только с verified: true (сверка владельцем).
 export const content: ContentRegistry = {
   sources,
   facts: [],

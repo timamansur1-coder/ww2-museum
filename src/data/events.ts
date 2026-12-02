@@ -1,12 +1,12 @@
 import type { WarEvent } from '../types/history';
 import { campaignEvents } from './campaigns';
 
-// Все записи — verified: false до сверки владельцем (CONTENT_GUIDE, раздел 3: проверяет не автор).
+// Все записи сверены владельцем по docs/F4-01-source-check.md и опубликованы (F4-02).
 // Даты и формулировки — по процитированным страницам источников (таблица сверки в отчёте F4-01).
 // Координаты — точка названного в событии места (город, атолл, залив, побережье) для карты,
 // а не линия фронта.
 
-const base = { datePrecision: 'day', verified: false } as const;
+const base = { datePrecision: 'day', verified: true } as const;
 
 const otherEvents: WarEvent[] = [
   // ——— Европа ———

@@ -3,28 +3,42 @@ import { describe, expect, it } from 'vitest';
 import { content } from '../data';
 import { renderWithRouter } from '../test/renderWithRouter';
 
-// Vitest — не production: selectPublished показывает и непроверенные записи
-
 describe('/figures', () => {
-  it('все биографии карточками HeroCard со ссылкой на источник в архиве', async () => {
+  it('все личности карточками FigureCard; у каждой — все её источники со ссылкой в архив', async () => {
     renderWithRouter('/figures');
     expect(await screen.findByRole('heading', { level: 1, name: 'Личности' })).toBeTruthy();
-    const cards = screen.getAllByRole('article');
-    expect(cards).toHaveLength(content.people.length);
+    expect(screen.getAllByRole('article')).toHaveLength(content.people.length);
     const zhukov = screen.getByRole('article', { name: 'Георгий Константинович Жуков' });
-    expect(within(zhukov).getByRole('link').getAttribute('href')).toBe(
-      '/archive#source-bse-zhukov',
-    );
+    expect(
+      within(zhukov)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual(['/archive#source-bse-zhukov', '/archive#source-se-zhukov']);
+    expect(within(zhukov).getByText('1896–1974 · СССР')).toBeTruthy();
+    expect(within(zhukov).getByText('Военачальники')).toBeTruthy();
+    expect(within(zhukov).getByText('Без фотографии')).toBeTruthy();
   });
 
-  it('фильтр по разделам пишет ?category= и сужает список; пустой раздел — сообщение', async () => {
+  it('вкладки пишут ?category= и сужают список; all и мусор — «Все личности»', async () => {
     const { router } = renderWithRouter('/figures');
-    fireEvent.click(await screen.findByRole('button', { name: 'Учёные и политики' }));
-    expect(router.state.location.search).toBe('?category=science-politics');
-    expect(screen.getAllByRole('article')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Герои фронта' }));
-    expect(screen.getByText(/Биографии этого раздела проходят проверку/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Все' }));
+    const counts = { leaders: 6, commanders: 7, 'heroes-and-science': 4 };
+    for (const [id, label] of [
+      ['leaders', 'Политические лидеры'],
+      ['commanders', 'Военачальники'],
+      ['heroes-and-science', 'Герои фронта и учёные'],
+    ] as const) {
+      fireEvent.click(await screen.findByRole('button', { name: label }));
+      expect(router.state.location.search).toBe(`?category=${id}`);
+      expect(screen.getAllByRole('article')).toHaveLength(counts[id]);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Все личности' }));
     expect(router.state.location.search).toBe('');
+    expect(screen.getAllByRole('article')).toHaveLength(17);
+  });
+
+  it('?category=all открывает «Все личности»', async () => {
+    renderWithRouter('/figures?category=all');
+    const all = await screen.findByRole('button', { name: 'Все личности' });
+    expect(all.getAttribute('aria-pressed')).toBe('true');
   });
 });

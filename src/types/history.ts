@@ -62,9 +62,11 @@ export interface Person {
   name: string;
   /** Годы жизни текстом, как в источнике */
   years: string;
+  /** Страна, которой человек служил в годы войны */
+  country: string;
   role: string;
-  /** Раздел страницы «Личности» */
-  category: 'commander' | 'front-hero' | 'science-politics';
+  /** Раздел страницы «Личности» (значение ?category=) */
+  category: 'leaders' | 'commanders' | 'heroes-and-science';
   bio: string;
   mediaIds: MediaId[];
   sources: SourceId[];

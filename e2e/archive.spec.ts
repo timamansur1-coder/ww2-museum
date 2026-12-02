@@ -10,7 +10,8 @@ test.describe('/archive — архив и источники', () => {
     }
     await expect(page.getByRole('status')).toHaveText(/^Найдено: \d+$/);
     const cards = page.locator('li[id^="source-"]');
-    expect(await cards.count()).toBeGreaterThanOrEqual(12);
+    expect(await cards.count()).toBeGreaterThanOrEqual(20);
+    await expect(page.getByRole('status')).toHaveText(`Найдено: ${await cards.count()}`);
     await expect(page.locator('#source-nara-surrender-of-japan')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
@@ -48,6 +49,17 @@ test.describe('/archive — архив и источники', () => {
     await expect(open).toBeFocused();
     await expect(page).not.toHaveURL(/source=/);
     expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('');
+  });
+
+  test('печатный справочник без ссылки: карточка с выходными данными, без внешней ссылки', async ({
+    page,
+  }) => {
+    await page.goto('/archive?source=hsu-dictionary-v1');
+    const dialog = page.getByRole('dialog', { name: /Герои Советского Союза/ });
+    await expect(dialog).toContainText('Воениздат, 1987');
+    await expect(dialog.locator('a[href^="http"]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
   });
 
   test('ссылка ?source=<id> сразу открывает карточку; клик по фону закрывает', async ({ page }) => {

@@ -1,41 +1,44 @@
 import { useSearchParams } from 'react-router';
-import { HeroCard } from '../components/memorial/HeroCard';
+import { FigureCard } from '../components/editorial/FigureCard';
 import { content } from '../data';
-import type { Person } from '../types/history';
+import type { Person, Source } from '../types/history';
 import { selectPublished } from '../utils/contentSelectors';
 import styles from './FiguresPage.module.css';
 
 const PUBLISHED = selectPublished(content);
 
 const CATEGORIES: readonly { id: Person['category']; label: string }[] = [
-  { id: 'commander', label: 'Военачальники' },
-  { id: 'front-hero', label: 'Герои фронта' },
-  { id: 'science-politics', label: 'Учёные и политики' },
+  { id: 'leaders', label: 'Политические лидеры' },
+  { id: 'commanders', label: 'Военачальники' },
+  { id: 'heroes-and-science', label: 'Герои фронта и учёные' },
 ];
+const TABS = [{ id: 'all', label: 'Все личности' } as const, ...CATEGORIES];
+const LABELS = new Map(CATEGORIES.map((c) => [c.id, c.label]));
 
-/** «Личности»: биографии из реестра people с фильтром по разделу (?category=). */
+/** «Личности»: справки из реестра people с фильтром по разделу (?category=). */
 export default function FiguresPage() {
   const [params, setParams] = useSearchParams();
-  const category = CATEGORIES.find((c) => c.id === params.get('category'))?.id ?? null;
-  const visible = PUBLISHED.people.filter((p) => !category || p.category === category);
+  const category = CATEGORIES.find((c) => c.id === params.get('category'))?.id ?? 'all';
+  const visible = PUBLISHED.people.filter((p) => category === 'all' || p.category === category);
 
-  const choose = (id: Person['category'] | null) =>
-    setParams(id ? { category: id } : {}, { replace: true, preventScrollReset: true });
+  // «Все личности» — адрес без параметра; ?category=all тоже читается как «все»
+  const choose = (id: (typeof TABS)[number]['id']) =>
+    setParams(id === 'all' ? {} : { category: id }, { replace: true, preventScrollReset: true });
 
   return (
     <div className={`page ${styles.page}`}>
       <header className={styles.head}>
         <h1>Личности</h1>
         <p className={styles.lead}>
-          Военачальники, герои фронта, учёные и политики. Годы жизни и роли — по указанным
+          Главы государств, военачальники, герои фронта и учёные. Годы жизни и роли — по указанным
           источникам, без оценок.
         </p>
       </header>
 
       <div className={styles.filters} role="group" aria-label="Раздел">
-        {[{ id: null, label: 'Все' } as const, ...CATEGORIES].map((c) => (
+        {TABS.map((c) => (
           <button
-            key={c.label}
+            key={c.id}
             type="button"
             className={styles.filter}
             aria-pressed={category === c.id}
@@ -52,20 +55,22 @@ export default function FiguresPage() {
 
       {visible.length === 0 ? (
         <p className={styles.empty}>
-          {PUBLISHED.people.length === 0
-            ? 'Биографии публикуются после проверки по источникам: каждая появится здесь со ссылкой на источник.'
-            : 'Биографии этого раздела проходят проверку по источникам.'}
+          Биографии этого раздела публикуются после проверки по источникам.
         </p>
       ) : (
         <ul className={styles.grid}>
           {visible.map((p) => {
-            const source = PUBLISHED.sources.find((s) => s.id === p.sources[0]);
+            const sources = p.sources
+              .map((id) => PUBLISHED.sources.find((s) => s.id === id))
+              .filter((s): s is Source => s !== undefined);
             return (
-              source && (
+              sources.length > 0 && (
                 <li key={p.id} id={`figure-${p.id}`}>
-                  <HeroCard name={p.name} years={p.years} role={p.role} source={source}>
-                    <p>{p.bio}</p>
-                  </HeroCard>
+                  <FigureCard
+                    person={p}
+                    categoryLabel={LABELS.get(p.category) ?? ''}
+                    sources={sources}
+                  />
                 </li>
               )
             );

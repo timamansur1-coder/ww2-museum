@@ -150,6 +150,57 @@
   list-style: none;
 }
 
+/* Справка о личности (FigureCard): нейтральная рамка, без мемориального бордового */
+.figureCard {
+  display: grid;
+  gap: var(--space-5);
+  height: 100%;
+  padding: var(--space-5);
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+@media (min-width: 600px) {
+  .figureCard {
+    grid-template-columns: minmax(7rem, 9rem) 1fr;
+    align-items: start;
+  }
+}
+
+.figurePortrait {
+  max-width: 9rem;
+  filter: grayscale(1);
+}
+
+.figureNoPhoto {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--color-line);
+  background: var(--color-panel);
+  color: var(--color-text-meta);
+}
+
+.figureCategory {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-meta);
+}
+
+.figureName {
+  margin-bottom: var(--space-2);
+}
+
+.figureMeta {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.figureBio {
+  margin: var(--space-4) 0 0;
+}
+
 /* Цитата */
 .quote {
   max-width: var(--measure);
