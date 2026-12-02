@@ -1,49 +1,44 @@
-/* Зал «Интерактивная карта»: фильтры, картографический стол, список событий */
+/* Раздел «Карта и хронология»: карта на весь экран, карточка события, шкала времени 1939–1945 */
+/* Атлас занимает экран: компактная шапка раздела вместо полноразмерного вступления зала */
 .page {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-5);
+  padding-top: var(--space-6);
 }
 
 .head {
-  max-width: var(--measure);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-6);
+}
+
+.head h1 {
+  font-size: var(--fs-h2);
 }
 
 .lead {
-  margin: var(--space-5) 0 0;
-  font-size: var(--fs-h3);
-  line-height: 1.45;
+  max-width: var(--measure);
+  margin: 0;
   color: var(--color-text-muted);
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-5);
-}
-
-.field {
+.atlas {
   display: grid;
-  gap: var(--space-2);
-  min-width: min(100%, 240px);
+  gap: var(--space-5);
 }
 
-.field select {
-  min-height: var(--tap-min);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-family: var(--font-utility);
-  font-size: var(--fs-caption);
-}
-
-.table {
+.stage {
+  position: relative;
   margin: 0;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-panel);
   overflow: hidden;
   background: var(--color-surface);
+}
+
+.canvas {
+  height: clamp(340px, 60svh, 720px);
 }
 
 .note {
@@ -54,20 +49,203 @@
   color: var(--color-text-muted);
 }
 
-.credit {
+.legend {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-line);
+  font-family: var(--font-utility);
+  font-size: 0.75rem;
+}
+
+.legend > p {
+  margin: 0;
+}
+
+.holders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.holders li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  line-height: 1.3;
+}
+
+.swatch {
+  flex: none;
+  width: 22px;
+  height: 14px;
+  border: 1px solid var(--color-line);
+  opacity: 0.85;
+}
+
+.legendNote {
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--color-line);
   font-family: var(--font-utility);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
 }
 
-.body {
+.card {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.card > * {
+  margin: 0;
+}
+
+.placeholder {
+  display: grid;
+  place-content: center;
+  gap: var(--space-2);
+  aspect-ratio: 3 / 2;
+  border: 1px dashed var(--color-line);
+  background:
+    linear-gradient(var(--color-line) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, var(--color-line) 1px, transparent 1px) 0 0 / 24px 24px;
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  letter-spacing: var(--ls-label);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.hall a {
+  font-family: var(--font-utility);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+}
+
+.scale {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-6);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.scaleHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.month {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  text-transform: capitalize;
+}
+
+.step,
+.stageButton {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+  color: var(--color-text);
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  letter-spacing: var(--ls-label);
+}
+
+.step:disabled {
+  opacity: 0.45;
+}
+
+.range input {
+  width: 100%;
+  min-height: var(--tap-min);
+  accent-color: var(--color-accent);
+}
+
+/* Этапы — кнопки под шкалой, каждая у месяца начала своего среза */
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stageButton[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 -3px 0 var(--color-accent);
 }
 
 @media (min-width: 900px) {
-  .body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  .stages {
+    position: relative;
+    display: block;
+    height: var(--tap-min);
+  }
+
+  .stages li {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+  }
+
+  .stages li:first-child {
+    transform: none;
+  }
+
+  .stages li:last-child {
+    transform: translateX(-100%);
+  }
+}
+
+@media (min-width: 1100px) {
+  .atlas {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+  }
+
+  .canvas {
+    height: calc(100svh - var(--header-h) - 17rem);
+    min-height: 420px;
+  }
+
+  .cardSlot {
+    grid-column: 2;
+    grid-row: 1;
+    max-height: calc(100svh - var(--header-h) - 17rem);
+    overflow-y: auto;
+  }
+
+  .scale {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  /* Легенда — поверх карты, в нижнем левом углу */
+  .legend {
+    position: absolute;
+    left: var(--space-3);
+    top: var(--space-3);
+    max-width: 19rem;
+    padding: var(--space-3);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
   }
 }
 
@@ -76,8 +254,9 @@
   margin-bottom: var(--space-4);
 }
 
-.empty {
-  color: var(--color-text-muted);
+.meta {
+  font-size: var(--fs-caption);
+  color: var(--color-text-meta);
 }
 
 .list {
@@ -85,6 +264,8 @@
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--color-line);
+  columns: 2 22rem;
+  column-gap: var(--space-6);
 }
 
 .item {
@@ -97,21 +278,10 @@
   border-bottom: 1px solid var(--color-line);
   background: none;
   text-align: left;
+  break-inside: avoid;
 }
 
 .item[aria-pressed='true'] {
   box-shadow: inset 3px 0 0 var(--color-accent);
   padding-left: var(--space-4);
-}
-
-.meta {
-  font-size: var(--fs-caption);
-  color: var(--color-text-meta);
-}
-
-.detail {
-  padding: var(--space-5);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
 }
