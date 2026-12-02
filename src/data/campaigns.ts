@@ -8,7 +8,7 @@ const base = { datePrecision: 'day', verified: true } as const;
 export const campaignEvents: WarEvent[] = [
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['war-moscow'],
     id: 'battle-of-moscow',
     date: '1941-09-30',
     endDate: '1942-04-20',
@@ -22,7 +22,7 @@ export const campaignEvents: WarEvent[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['war-midway'],
     id: 'battle-of-midway',
     date: '1942-06-03',
     endDate: '1942-06-07',
@@ -36,7 +36,7 @@ export const campaignEvents: WarEvent[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['war-stalingrad'],
     id: 'battle-of-stalingrad',
     date: '1942-07-17',
     endDate: '1943-02-02',
@@ -50,7 +50,7 @@ export const campaignEvents: WarEvent[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['war-kursk'],
     id: 'battle-of-kursk',
     date: '1943-07-05',
     endDate: '1943-08-23',
@@ -64,7 +64,7 @@ export const campaignEvents: WarEvent[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['war-normandy'],
     id: 'normandy-landings',
     date: '1944-06-06',
     // Рамки кампании — от дня высадки до освобождения Парижа (решение владельца, F4-02)

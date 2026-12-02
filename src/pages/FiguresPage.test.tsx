@@ -12,11 +12,21 @@ describe('/figures', () => {
     expect(
       within(zhukov)
         .getAllByRole('link')
-        .map((a) => a.getAttribute('href')),
+        .map((a) => a.getAttribute('href'))
+        .filter((href) => href?.startsWith('/archive')),
     ).toEqual(['/archive#source-bse-zhukov', '/archive#source-se-zhukov']);
     expect(within(zhukov).getByText('1896–1974 · СССР')).toBeTruthy();
     expect(within(zhukov).getByText('Военачальники')).toBeTruthy();
-    expect(within(zhukov).getByText('Без фотографии')).toBeTruthy();
+    // Портрет с лицензией и ссылкой на страницу файла; у кого фото нет — плейсхолдер
+    const portrait = within(zhukov).getByRole('img', { name: 'Портрет Г. К. Жукова' });
+    expect(portrait.getAttribute('loading')).toBe('lazy');
+    expect(portrait.getAttribute('width')).toBeTruthy();
+    expect(within(zhukov).getByText(/Общественное достояние/)).toBeTruthy();
+    expect(
+      within(zhukov).getByRole('link', { name: 'Страница файла на Wikimedia Commons' }),
+    ).toBeTruthy();
+    const tuleberdiev = screen.getByRole('article', { name: 'Чолпонбай Тулебердиев' });
+    expect(within(tuleberdiev).getByText('Без фотографии')).toBeTruthy();
   });
 
   it('вкладки пишут ?category= и сужают список; all и мусор — «Все личности»', async () => {

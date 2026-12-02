@@ -1,8 +1,10 @@
 import { Link } from 'react-router';
 import { FactBox } from '../components/editorial/FactBox';
+import { MediaFigure } from '../components/ui/MediaFigure';
 import { SourceRef } from '../components/ui/SourceRef';
 import { content } from '../data';
 import { campaignChapters } from '../data/campaignChapters';
+import { mediaById } from '../data/media';
 import { THEATERS } from '../features/map/mapState';
 import { useHashScroll } from '../features/motion/useHashScroll';
 import { CAMPAIGNS } from '../scenes/decisive-battles/timeline';
@@ -49,6 +51,7 @@ const campaignList = (
                   {formatDateRange(event.date, event.endDate)}
                   {event.theater && ` · ${THEATERS.find((t) => t.id === event.theater)?.label}`}
                 </p>
+                {event.mediaIds[0] && <MediaFigure media={mediaById(event.mediaIds[0])} />}
                 <p className={styles.lead}>{event.summary}</p>
                 {PARTS.map(([key, title]) => (
                   <section key={key} className={styles.part}>

@@ -167,9 +167,20 @@
   }
 }
 
-.figurePortrait {
+/* На узком экране узким остаётся только снимок, подпись с лицензией — во всю ширину карточки */
+.figurePortrait img,
+.figureNoPhoto {
   max-width: 9rem;
+}
+
+.figurePortrait img {
   filter: grayscale(1);
+}
+
+@media (min-width: 600px) {
+  .figurePortrait {
+    max-width: 9rem;
+  }
 }
 
 .figureNoPhoto {

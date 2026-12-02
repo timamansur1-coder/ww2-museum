@@ -60,4 +60,18 @@ describe('реестр контента', () => {
       expect(content.events.find((e) => e.id === c.eventId)?.verified, c.id).toBe(true);
     }
   });
+
+  it('медиа: у каждого снимка подпись, автор, год, свободная лицензия и страница File: на Commons', () => {
+    expect(content.media.length).toBeGreaterThanOrEqual(20);
+    for (const m of content.media) {
+      for (const field of [m.alt, m.caption, m.author, m.year])
+        expect(field.trim(), m.id).not.toBe('');
+      expect(m.license, m.id).toMatch(/^(Общественное достояние|CC BY(-SA)? [\d.]+( de)?)$/);
+      expect(m.pageUrl, m.id).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+      expect(m.src, m.id).toMatch(
+        /^\/images\/(war|nuclear|holocaust|kyrgyzstan|figures)\/[a-z-]+\.jpg$/,
+      );
+      expect(m.width, m.id).toBeLessThanOrEqual(m.src.includes('/figures/') ? 600 : 1200);
+    }
+  });
 });

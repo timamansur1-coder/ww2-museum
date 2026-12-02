@@ -46,7 +46,8 @@ test.describe('/figures — личности', () => {
     const hitler = page.getByRole('article', { name: 'Адольф Гитлер' });
     await expect(hitler).toContainText('1889–1945 · Германия');
     await expect(hitler).toContainText('Политические лидеры');
-    await expect(hitler.getByRole('link')).toHaveCount(2);
+    await expect(hitler.locator('a[href^="/archive#source-"]')).toHaveCount(2);
+    await expect(hitler.getByRole('img', { name: 'Портрет А. Гитлера' })).toBeVisible();
   });
 
   test('axe-core: 0 нарушений critical/serious на всех вкладках', async ({ page }) => {

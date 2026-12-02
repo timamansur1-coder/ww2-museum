@@ -1,6 +1,7 @@
 import type { ContentRegistry } from '../types/history';
 import { events } from './events';
 import { figures } from './figures';
+import { media } from './media';
 import { sources } from './sources';
 
 // Реестр наполняется только материалами с проверяемым источником (см. CONTENT_GUIDE).
@@ -10,5 +11,5 @@ export const content: ContentRegistry = {
   facts: [],
   events,
   people: figures,
-  media: [],
+  media,
 };

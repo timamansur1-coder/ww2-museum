@@ -10,7 +10,7 @@ export const figures: Person[] = [
   // ——— Главы государств и политические лидеры ———
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-stalin'],
     id: 'stalin',
     name: 'Иосиф Виссарионович Сталин',
     years: '1878–1953',
@@ -22,7 +22,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-hitler'],
     id: 'hitler',
     name: 'Адольф Гитлер',
     years: '1889–1945',
@@ -34,7 +34,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-roosevelt'],
     id: 'roosevelt',
     name: 'Франклин Делано Рузвельт',
     years: '1882–1945',
@@ -46,7 +46,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-churchill'],
     id: 'churchill',
     name: 'Уинстон Леонард Спенсер Черчилль',
     years: '1874–1965',
@@ -58,7 +58,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-mussolini'],
     id: 'mussolini',
     name: 'Бенито Муссолини',
     years: '1883–1945',
@@ -70,7 +70,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-tojo'],
     id: 'tojo',
     name: 'Хидэки Тодзио',
     years: '1884–1948',
@@ -83,7 +83,7 @@ export const figures: Person[] = [
   // ——— Военачальники ———
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-zhukov'],
     id: 'zhukov',
     name: 'Георгий Константинович Жуков',
     years: '1896–1974',
@@ -95,7 +95,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-rokossovsky'],
     id: 'rokossovsky',
     name: 'Константин Константинович Рокоссовский',
     years: '1896–1968',
@@ -107,7 +107,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-chuikov'],
     id: 'chuikov',
     name: 'Василий Иванович Чуйков',
     years: '1900–1982',
@@ -119,7 +119,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-panfilov'],
     id: 'panfilov',
     name: 'Иван Васильевич Панфилов',
     years: '1893–1941',
@@ -131,7 +131,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-eisenhower'],
     id: 'eisenhower',
     name: 'Дуайт Эйзенхауэр',
     years: '1890–1969',
@@ -143,7 +143,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-montgomery'],
     id: 'montgomery',
     name: 'Бернард Лоу Монтгомери',
     years: '1887–1976',
@@ -155,7 +155,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-nimitz'],
     id: 'nimitz',
     name: 'Честер Нимиц',
     years: '1885–1966',
@@ -193,7 +193,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-oppenheimer'],
     id: 'oppenheimer',
     name: 'Джулиус Роберт Оппенгеймер',
     years: '1904–1967',
@@ -205,7 +205,7 @@ export const figures: Person[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['person-kurchatov'],
     id: 'kurchatov',
     name: 'Игорь Васильевич Курчатов',
     years: '1903–1960',
