@@ -144,6 +144,8 @@ function createTextures() {
   return {
     grain: canvasTexture(size, (img) => grey(img, (k) => noise[k] ?? 0), 3),
     relief: canvasTexture(size, (img) => grey(img, (k) => noise[k] ?? 0), 9),
+    // Шероховатость сжата к 0,82…1: матовая фактура без белёсого блика
+    rough: canvasTexture(size, (img) => grey(img, (k) => 0.82 + 0.18 * (noise[k] ?? 0)), 9),
     brick: canvasTexture(size, (img) => grey(img, brick), 3),
     water: canvasTexture(size, normal, 10),
   };
@@ -167,8 +169,8 @@ function createKit() {
   const matte = (color: string, extra: MeshStandardMaterialParameters = {}) =>
     new MeshStandardMaterial({
       color,
-      roughness: 0.92,
-      roughnessMap: t.grain,
+      roughness: 1,
+      roughnessMap: t.rough,
       bumpMap: t.grain,
       bumpScale: 1.2,
       ...extra,
@@ -183,10 +185,10 @@ function createKit() {
       ...extra,
     });
   const m = {
-    terrain: matte(PALETTE.graphite, { roughnessMap: null, bumpMap: t.relief, bumpScale: 1.4 }),
-    land: matte('#57524a', { roughnessMap: null, bumpMap: t.relief, bumpScale: 1 }),
-    snow: matte('#57534a', { roughnessMap: null, bumpMap: t.relief, bumpScale: 1.2 }),
-    stone: matte(PALETTE.graphite, { roughnessMap: null, bumpMap: t.brick, bumpScale: 0.8 }),
+    terrain: matte(PALETTE.graphite, { bumpMap: t.relief, bumpScale: 1.4 }),
+    land: matte('#57524a', { bumpMap: t.relief, bumpScale: 1 }),
+    snow: matte('#57534a', { bumpMap: t.relief, bumpScale: 1.2 }),
+    stone: matte(PALETTE.graphite, { bumpMap: t.brick, bumpScale: 0.8 }),
     concrete: matte('#33302b', { bumpScale: 2 }),
     deep: matte(PALETTE.graphiteDeep),
     hole: new MeshStandardMaterial({ color: PALETTE.black, roughness: 1 }),
@@ -411,6 +413,13 @@ function Instances({
     />
   );
 }
+
+// Размеры и сетки рельефов — константы: новый массив в пропсах пересобирал бы сетку
+const SIZE_16x13: [number, number] = [16, 13];
+const SIZE_16x14: [number, number] = [16, 14];
+const SEG_MID: [number, number] = [200, 160];
+const SEG_KURSK: [number, number] = [400, 325];
+const SEG_NORMANDY: [number, number] = [220, 200];
 
 /** Рельеф сцены по функции высоты: сетка плоскости, нормали пересчитаны. */
 function Ground({
@@ -671,7 +680,7 @@ export function MoscowStage() {
   const wallZ = -0.9;
   return (
     <group>
-      <Ground height={moscowGround} size={[16, 13]} segments={[200, 160]} material={m.snow} />
+      <Ground height={moscowGround} size={SIZE_16x13} segments={SEG_MID} material={m.snow} />
       <mesh {...S} material={m.stone} position={[0, -0.05, wallZ]} scale={2.2}>
         <extrudeGeometry
           args={[kremlinWallShape(4.4, 0.42), { depth: 0.14, bevelEnabled: false }]}
@@ -1203,12 +1212,7 @@ export function StalingradStage() {
   );
   return (
     <group>
-      <Ground
-        height={stalingradGround}
-        size={[16, 13]}
-        segments={[200, 160]}
-        material={m.terrain}
-      />
+      <Ground height={stalingradGround} size={SIZE_16x13} segments={SEG_MID} material={m.terrain} />
       <Water />
       <Mill at={[-0.9, bank(-0.9, -0.2), -0.2]} yaw={0.12} scale={2} />
       <Workshop at={[2.4, bank(2.4, -1), -1]} yaw={-0.35} scale={1.5} />
@@ -1297,7 +1301,7 @@ export function KurskStage() {
   const y = (x: number, z: number) => kurskGround(x, z) - 0.01;
   return (
     <group>
-      <Ground height={kurskGround} size={[16, 13]} segments={[400, 325]} material={m.terrain} />
+      <Ground height={kurskGround} size={SIZE_16x13} segments={SEG_KURSK} material={m.terrain} />
       {KURSK_DUG_IN.map(([x, z]) => (
         <group key={x}>
           <Caponier at={[x, y(x, z), z]} yaw={Math.PI / 2} />
@@ -1402,7 +1406,12 @@ export function NormandyStage() {
   const edgeY = (x: number) => normandyGround(x, CLIFF_Z - 0.3);
   return (
     <group>
-      <Ground height={normandyGround} size={[16, 14]} segments={[220, 200]} material={m.terrain} />
+      <Ground
+        height={normandyGround}
+        size={SIZE_16x14}
+        segments={SEG_NORMANDY}
+        material={m.terrain}
+      />
       <Water />
       <Bunker at={[-1.7, edgeY(-1.7) - 0.42, CLIFF_Z - 0.3]} scale={2.2} />
       <Bunker at={[1.9, edgeY(1.9) - 0.42, CLIFF_Z - 0.35]} scale={2.2} />

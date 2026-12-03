@@ -64,7 +64,7 @@ interface Pose {
 
 // Внутри окна камера медленно наезжает (radius уменьшается) и чуть обходит макет
 const POSES: Pose[] = [
-  { target: [0, 0, 0.2], radius: [7.4, 7], height: [6.8, 6.3], azimuth: [0, 0.06] }, // общий план
+  { target: [0.7, 0, 0.2], radius: [7.4, 7], height: [6.8, 6.3], azimuth: [0, 0.06] }, // общий план
   { target: [0.4, 1.5, -0.8], radius: [12.5, 10.5], height: [3.4, 2.9], azimuth: [-0.55, -0.32] }, // Москва
   { target: [0, 0.35, 0], radius: [11.5, 9.5], height: [4, 3.2], azimuth: [0.55, 0.8] }, // Мидуэй
   { target: [0, 1, -0.3], radius: [10.5, 8.8], height: [3.8, 3.1], azimuth: [-0.35, -0.12] }, // Сталинград
@@ -199,7 +199,9 @@ export function normandyGround(x: number, z: number) {
     (1 - cliff) *
     4;
   const beach = 0.08 * (1 - smoothstep(0.8, 2.2, z)) - 0.25 * smoothstep(1.4, 2.6, z);
-  return (lerp(beach, 2.0, cliff) + rock) * rim(x, z, 8, 7) - 0.05;
+  // Горизонтальные пласты: уступ читается как скала, а не как складки ткани
+  const strata = 0.03 * Math.sin(cliff * Math.PI * 10);
+  return (lerp(beach, 2.0, cliff) + strata + rock) * rim(x, z, 8, 7) - 0.05;
 }
 
 /** Уровень воды диорам — чуть выше стола. */

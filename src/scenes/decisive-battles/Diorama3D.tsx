@@ -144,7 +144,7 @@ function Beacon({ at, phase, glow }: { at: [number, number]; phase: number; glow
   const sprite = useRef<Sprite>(null);
   useFrame((state) => {
     const k = 1 + 0.18 * Math.sin(state.clock.elapsedTime * 1.6 + phase);
-    sprite.current?.scale.setScalar(0.42 * k);
+    sprite.current?.scale.setScalar(0.2 * k);
   });
   return (
     <group position={[at[0], 0.1, at[1]]}>
@@ -345,7 +345,7 @@ export default function Diorama3D({ places, running, narrow, onReady }: Props) {
     <div className={styles.diorama}>
       <Canvas
         dpr={[1, 1.5]}
-        shadows="soft"
+        shadows="percentage"
         frameloop={running ? 'always' : 'never'}
         camera={{ fov: narrow ? 56 : 36, near: 0.1, far: 60, position: start.pos }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
