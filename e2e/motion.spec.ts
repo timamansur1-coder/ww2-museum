@@ -25,7 +25,7 @@ test.describe('prefers-reduced-motion: reduce', () => {
       'false',
     );
     const durations = await page
-      .getByRole('navigation', { name: 'Входы в залы' })
+      .getByRole('navigation', { name: 'Начать осмотр' })
       .getByRole('link')
       .first()
       .evaluate((el) => getComputedStyle(el).transitionDuration);

@@ -256,22 +256,46 @@ test.describe('сцена decisive-battles: смена кампаний', () => 
   });
 });
 
+test.describe('сцена decisive-battles: переключатель кампаний', () => {
+  test('кнопка кампании прокручивает к её окну, видна только её подпись', async ({ page }) => {
+    test.setTimeout(60_000);
+    await openHome(page);
+    const { start, distance } = await sceneRange(page, BATTLES);
+    await scrollTo(page, start);
+    const switcher = page.getByRole('navigation', { name: 'Переключатель кампаний' });
+    await expect(switcher.getByRole('button')).toHaveCount(5);
+    await switcher.getByRole('button', { name: 'Показать кампанию: Курск' }).click();
+    // Середина окна кампании 3: старт 12 + 16·3 + 8 = 68% длины сцены
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(start + 0.6 * distance);
+    const state = await settle(page, [BATTLES]);
+    expect(state['decisive-battles/slide-4']?.opacity).toBeLessThan(OPACITY);
+    expect(state['decisive-battles/slide-2']?.opacity).toBeLessThan(OPACITY);
+    const slide3 = await page
+      .locator('[data-part="slide-3"]')
+      .evaluate((el) => Number(getComputedStyle(el).opacity));
+    expect(slide3).toBeGreaterThan(1 - OPACITY);
+  });
+});
+
 test.describe('две закреплённые сцены подряд', () => {
   test('пины не пересекаются, проход вперёд и назад через обе сцены обратим', async ({ page }) => {
     test.setTimeout(120_000);
     await openHome(page);
-    const nuclear = await sceneRange(page, NUCLEAR);
+    // Порядок на главной (Этап 5.4): сначала «Пять решающих кампаний», затем «Атомная эра»
     const battles = await sceneRange(page, BATTLES);
+    const nuclear = await sceneRange(page, NUCLEAR);
 
     // Вторая сцена начинается только после того, как первая отпущена и ушла с экрана
-    expect(battles.start).toBeGreaterThanOrEqual(
-      nuclear.start + nuclear.distance + nuclear.height - 1,
+    expect(nuclear.start).toBeGreaterThanOrEqual(
+      battles.start + battles.distance + battles.height - 1,
     );
 
-    const both = [NUCLEAR, BATTLES];
+    const both = [BATTLES, NUCLEAR];
     const stops = [
-      ...[0, 0.5, 1].map((p) => nuclear.start + p * nuclear.distance),
       ...[0, 0.5, 1].map((p) => battles.start + p * battles.distance),
+      ...[0, 0.5, 1].map((p) => nuclear.start + p * nuclear.distance),
     ];
     const forward: State[] = [];
     for (const y of stops) {
@@ -285,7 +309,7 @@ test.describe('две закреплённые сцены подряд', () => {
     }
 
     // Рывок через обе сцены и обратно
-    await scrollTo(page, battles.start + battles.distance);
+    await scrollTo(page, nuclear.start + nuclear.distance);
     await page.waitForTimeout(100);
     await scrollTo(page, stops[0] ?? 0);
     expect(diff(forward[0] ?? {}, await settle(page, both)), 'рывок через обе').toEqual([]);
@@ -313,8 +337,9 @@ test.describe('сцены при prefers-reduced-motion: reduce', () => {
     expect(state['nuclear-drop/cloud-2']?.opacity).toBe(1);
     expect(state['nuclear-drop/plane']?.opacity).toBe(0);
     expect(state['decisive-battles/flash']?.opacity).toBe(0);
-    // Текстовый список всех кампаний виден целиком
+    // Текстовый список всех кампаний виден целиком; переключателя нет — прокручивать нечего
     await expect(page.getByRole('list', { name: 'Кампании' }).getByRole('listitem')).toHaveCount(5);
+    await expect(page.getByRole('navigation', { name: 'Переключатель кампаний' })).toHaveCount(0);
     for (const i of [0, 2, 4]) expect(state[`decisive-battles/slide-${i}`]?.opacity).toBe(1);
   });
 

@@ -17,7 +17,7 @@ describe('маршрутизация', () => {
   it('/ — главная с темой home, без активного зала', () => {
     renderWithRouter('/');
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Вторая мировая война 1939–1945' }),
+      screen.getByRole('heading', { level: 1, name: 'World War II — Digital Museum 1939–1945' }),
     ).toBeTruthy();
     expect(screen.getByRole('main').dataset.theme).toBe('home');
     expect(nav().querySelector('[aria-current="page"]')).toBeNull();
@@ -48,7 +48,10 @@ describe('маршрутизация', () => {
     await screen.findByRole('heading', { level: 1, name: 'Война 1939–1945: основное' });
     fireEvent.click(screen.getByRole('link', { name: /^World War II/ }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Вторая мировая война 1939–1945' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'World War II — Digital Museum 1939–1945',
+      }),
     ).toBeTruthy();
     expect(router.state.location.pathname).toBe('/');
   });
@@ -58,7 +61,10 @@ describe('маршрутизация', () => {
     async (path) => {
       const { router } = renderWithRouter(path);
       expect(
-        await screen.findByRole('heading', { level: 1, name: 'Вторая мировая война 1939–1945' }),
+        await screen.findByRole('heading', {
+          level: 1,
+          name: 'World War II — Digital Museum 1939–1945',
+        }),
       ).toBeTruthy();
       expect(router.state.location.pathname).toBe('/');
       expect(nav().querySelector('a[href="/archive"]')).toBeNull();

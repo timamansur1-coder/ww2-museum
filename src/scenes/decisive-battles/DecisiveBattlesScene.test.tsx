@@ -23,7 +23,7 @@ const renderScene = () => renderWithRouter('/', <DecisiveBattlesScene />);
 describe('DecisiveBattlesScene', () => {
   it('графика скрыта, рядом описание; список всех кампаний и ссылка в зал «Война»', () => {
     const { container } = renderScene();
-    const section = screen.getByRole('region', { name: 'Решающие сражения' });
+    const section = screen.getByRole('region', { name: 'Пять решающих кампаний' });
     expect(
       container.querySelector('[data-part="vehicles"]')?.closest('[aria-hidden="true"]'),
     ).not.toBeNull();

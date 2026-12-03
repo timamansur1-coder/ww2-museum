@@ -23,7 +23,7 @@ const renderScene = () => renderWithRouter('/', <NuclearDropScene />);
 describe('NuclearDropScene', () => {
   it('графика скрыта от скринридеров, рядом текстовое описание, титр с переходом в зал', () => {
     const { container } = renderScene();
-    const section = screen.getByRole('region', { name: 'Ядерный проект' });
+    const section = screen.getByRole('region', { name: 'Атомная эра' });
     expect(container.querySelector('[data-part="grid"]')?.closest('[aria-hidden="true"]')).toBe(
       container.querySelector('[aria-hidden="true"]'),
     );
