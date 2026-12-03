@@ -187,15 +187,19 @@ export function DecisiveBattlesScene() {
     const el = scope.current;
     if (reduced || !el || !hasWebGL()) return;
     const narrow = () => window.innerWidth < 700;
+    // Последнее значение видимости: наблюдатели срабатывают в любом порядке,
+    // и загрузка не должна стартовать с running: false, если секция уже на экране
+    let onScreen = false;
     const near = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting) setThree((prev) => prev ?? { running: false, narrow: narrow() });
+        if (entry?.isIntersecting)
+          setThree((prev) => prev ?? { running: onScreen, narrow: narrow() });
       },
       { rootMargin: '100% 0px' },
     );
     const visible = new IntersectionObserver(([entry]) => {
-      const running = !!entry?.isIntersecting;
-      setThree((prev) => (prev ? { running, narrow: narrow() } : prev));
+      onScreen = !!entry?.isIntersecting;
+      setThree((prev) => (prev ? { running: onScreen, narrow: narrow() } : prev));
     });
     near.observe(el);
     visible.observe(el);
