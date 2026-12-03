@@ -303,3 +303,44 @@
   background: var(--color-text);
   transform-origin: left center;
 }
+
+/*
+ * 3D-диорама (Этап 5.5): холст лежит под краевыми затуханиями .stage, виньетка растворяет
+ * его в фоне. SVG-гравюра — мгновенный 2D-кадр; когда холст готов, она скрывается
+ * (visibility, а не удаление: её части остаются целями таймлайна).
+ */
+.diorama {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 700ms var(--ease-out);
+}
+
+.diorama::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 60%, transparent 50%, var(--color-bg) 100%);
+}
+
+.three .diorama {
+  opacity: 1;
+}
+
+.three > [data-part] {
+  visibility: hidden;
+  transition: visibility 0s 700ms;
+}
+
+.stamp {
+  position: absolute;
+  right: var(--page-gutter);
+  bottom: var(--space-4);
+  z-index: 2;
+  font-family: var(--font-utility);
+  font-size: var(--fs-label);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--color-text-meta);
+}

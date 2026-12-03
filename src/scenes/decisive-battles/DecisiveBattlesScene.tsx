@@ -1,13 +1,17 @@
-import { useId, useRef, type Ref } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type Ref } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/ui/Button';
 import { campaignEvents } from '../../data/campaigns';
 import { useMotion } from '../../features/motion/MotionProvider';
+import { SceneBoundary } from '../../features/motion/SceneBoundary';
 import { useScene } from '../../features/motion/useScene';
 import { formatDateRange } from '../../utils/formatDate';
 import { ArtDefs, ForegroundArt, InfantryArt, RidgeArt, SkyArt, VehiclesArt } from './art';
 import styles from './DecisiveBattlesScene.module.css';
 import { buildDecisiveBattles, CAMPAIGNS, DECISIVE_BATTLES_ID } from './timeline';
+
+// three и @react-three/fiber — только в этом ленивом чанке
+const Diorama3D = lazy(() => import('./Diorama3D'));
 
 // События кампаний; в production — только проверенные (как selectPublished)
 const PUBLISHED = new Map(
@@ -17,19 +21,54 @@ const PUBLISHED = new Map(
 const TEXT = {
   title: 'Пять решающих кампаний',
   description:
-    'Сцена-заставка главы о решающих сражениях в манере гравюры. У каждой из пяти кампаний свой кадр: заснеженный лес, противотанковые ежи и танки под Москвой; авианосцы и пикирующие бомбардировщики у Мидуэя; заводские руины и разбитый мост в Сталинграде; орудия, окопы и танковый клин под Курском; десантные катера, аэростаты и береговые заграждения в Нормандии. Изображение символическое, без сцен ранений и гибели.',
+    'Сцена-заставка главы о решающих сражениях в манере гравюры. У каждой из пяти кампаний свой кадр: заснеженный лес, противотанковые ежи и танки под Москвой; авианосцы и пикирующие бомбардировщики у Мидуэя; заводские руины и разбитый мост в Сталинграде; орудия, окопы и танковый клин под Курском; десантные катера, аэростаты и береговые заграждения в Нормандии. Изображение символическое, без сцен ранений и гибели. В браузерах с WebGL вместо гравюры показан условный объёмный макет: пять узлов кампаний с рубежами, стрелками ударов и силуэтами ориентиров; при выборе кампании камера подлетает к её узлу.',
   more: 'Подробнее — в главе IV «Решающие сражения» зала «Война 1939–1945».',
   cta: 'Перейти в зал «Война 1939–1945»',
 };
 
+// Годы кампаний для подписей макета: «1941», «1942–1943»
+const YEARS = CAMPAIGNS.map((c) => {
+  const e = PUBLISHED.get(c.eventId);
+  if (!e) return '';
+  const from = e.date.slice(0, 4);
+  const to = (e.endDate ?? e.date).slice(0, 4);
+  return from === to ? from : `${from}–${to}`;
+});
+
+/**
+ * Аппаратный WebGL2. Проверка typeof WebGL2RenderingContext не годится: в headless-браузере
+ * тип есть, а контекст программный (SwiftShader, llvmpipe) — 3D там рисует процессор
+ * и тормозит прокрутку, поэтому такие среды, включая e2e, получают 2D-кадр.
+ */
+let webgl: boolean | undefined;
+function hasWebGL() {
+  if (webgl === undefined) {
+    try {
+      const gl = document
+        .createElement('canvas')
+        .getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+      const info = gl?.getExtension('WEBGL_debug_renderer_info');
+      const renderer = info ? String(gl?.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+      webgl = !!gl && !/swiftshader|llvmpipe|software/i.test(renderer);
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      webgl = false;
+    }
+  }
+  return webgl;
+}
+
 interface FrameProps {
   variant: 'animated' | 'static';
   ref?: Ref<HTMLElement>;
+  /** Ленивый 3D-слой поверх SVG-кадра (только анимированный вариант) */
+  three?: { running: boolean; narrow: boolean } | undefined;
 }
 
 /** CSS по умолчанию — статичная композиция (слои на месте); анимацию задаёт таймлайн. */
-function DecisiveBattlesFrame({ variant, ref }: FrameProps) {
+function DecisiveBattlesFrame({ variant, ref, three }: FrameProps) {
   const titleId = useId();
+  const [ready, setReady] = useState(false);
   return (
     <section
       ref={ref}
@@ -40,7 +79,7 @@ function DecisiveBattlesFrame({ variant, ref }: FrameProps) {
     >
       <p className="visually-hidden">{TEXT.description}</p>
       <ArtDefs />
-      <div className={styles.stage} aria-hidden="true">
+      <div className={`${styles.stage} ${ready ? styles.three : ''}`} aria-hidden="true">
         <div className={styles.sky} data-part="sky">
           <SkyArt className={styles.svg} />
         </div>
@@ -58,6 +97,19 @@ function DecisiveBattlesFrame({ variant, ref }: FrameProps) {
         <div className={`${styles.layer} ${styles.foreground}`} data-part="foreground">
           <ForegroundArt className={styles.svg} />
         </div>
+        {three && (
+          // Сбой WebGL или загрузки чанка не трогает сцену: остаётся SVG-кадр
+          <SceneBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <Diorama3D
+                labels={YEARS}
+                running={three.running}
+                narrow={three.narrow}
+                onReady={() => setReady(true)}
+              />
+            </Suspense>
+          </SceneBoundary>
+        )}
       </div>
       <div className={styles.captions}>
         <h2 id={titleId} className={styles.title} data-part="title">
@@ -102,7 +154,13 @@ function DecisiveBattlesFrame({ variant, ref }: FrameProps) {
         // Переключатель: кнопка прокручивает к середине окна кампании; отметку ведёт таймлайн
         <nav className={styles.switcher} aria-label="Переключатель кампаний">
           {CAMPAIGNS.map((c, i) => (
-            <button key={c.id} type="button" className={styles.jump} data-campaign={i}>
+            <button
+              key={c.id}
+              type="button"
+              className={styles.jump}
+              data-campaign={i}
+              aria-pressed="false"
+            >
               <span className="visually-hidden">Показать кампанию: </span>
               {c.short}
               <span className={styles.mark} data-part={`mark-${i}`} aria-hidden="true" />
@@ -110,6 +168,7 @@ function DecisiveBattlesFrame({ variant, ref }: FrameProps) {
           ))}
         </nav>
       )}
+      {variant === 'animated' && <p className="visually-hidden" aria-live="polite" data-live="" />}
     </section>
   );
 }
@@ -121,7 +180,37 @@ export function DecisiveBattlesScene() {
   useScene(DECISIVE_BATTLES_ID, scope, () => {
     if (scope.current) return buildDecisiveBattles(scope.current, lenis);
   });
-  return <DecisiveBattlesFrame ref={scope} variant={reduced ? 'static' : 'animated'} />;
+  // 3D: нет reduced motion, есть WebGL; модуль грузится за экран до секции,
+  // кадры рисуются, только пока секция на экране (дальше модуль не размонтируется — пауза)
+  const [three, setThree] = useState<{ running: boolean; narrow: boolean }>();
+  useEffect(() => {
+    const el = scope.current;
+    if (reduced || !el || !hasWebGL()) return;
+    const narrow = () => window.innerWidth < 700;
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setThree((prev) => prev ?? { running: false, narrow: narrow() });
+      },
+      { rootMargin: '100% 0px' },
+    );
+    const visible = new IntersectionObserver(([entry]) => {
+      const running = !!entry?.isIntersecting;
+      setThree((prev) => (prev ? { running, narrow: narrow() } : prev));
+    });
+    near.observe(el);
+    visible.observe(el);
+    return () => {
+      near.disconnect();
+      visible.disconnect();
+    };
+  }, [reduced]);
+  return (
+    <DecisiveBattlesFrame
+      ref={scope}
+      variant={reduced ? 'static' : 'animated'}
+      three={reduced ? undefined : three}
+    />
+  );
 }
 
 /** Статичная композиция слоёв и текстовый список кампаний: reduced motion и SceneBoundary. */
