@@ -63,6 +63,8 @@ test('с WebGL: холст макета появляется у сцены и и
   test.skip(!webgl, 'WebGL здесь программный — сцена остаётся в 2D (проверено выше)');
   await reachScene(page);
   await expect(page.locator(`${SCENE} canvas`)).toHaveCount(1);
-  await page.goto('/map');
+  // Переход внутри приложения (без перезагрузки): холст должен размонтироваться
+  await page.getByRole('link', { name: 'Открыть карту и хронологию' }).first().click();
+  await expect(page).toHaveURL(/\/map$/);
   await expect(page.locator(`${SCENE} canvas`)).toHaveCount(0);
 });
