@@ -23,8 +23,15 @@ export const CAMPAIGNS = [
   { id: 'normandy', name: 'Высадка в Нормандии', short: 'Нормандия', eventId: 'normandy-landings' },
 ] as const;
 
-const SLIDE_START = 12;
-const SLIDE_LENGTH = 16;
+export const SLIDE_START = 12;
+export const SLIDE_LENGTH = 16;
+
+/** Активная кампания при прогрессе p (0…1): -1 до первой, дальше — по окнам слайдов. */
+export function activeCampaign(p: number): number {
+  const at = p * 100;
+  if (at < SLIDE_START) return -1;
+  return Math.min(CAMPAIGNS.length - 1, Math.floor((at - SLIDE_START) / SLIDE_LENGTH));
+}
 
 /** Метки: вход, по одной на кампанию, выход (раскадровка D2-00). */
 export const DECISIVE_BATTLES_LABELS: Record<string, number> = {
@@ -104,6 +111,19 @@ export function buildDecisiveBattles(scope: HTMLElement, lenis: RefObject<Lenis 
   [20, 52, 68].forEach((at, i) => {
     span('flash', { opacity: 0 }, { opacity: 0.25 }, at, at + 2, i === 0);
     span('flash', { opacity: 0.25 }, { opacity: 0 }, at + 2, at + 5, false);
+  });
+
+  // Состояние для скринридеров: aria-pressed на кнопках и объявление при смене кампании
+  const buttons = [...scope.querySelectorAll('[data-campaign]')];
+  const live = scope.querySelector('[data-live]');
+  let shown = -1;
+  tl.eventCallback('onUpdate', () => {
+    const now = activeCampaign(tl.progress());
+    if (now === shown) return;
+    shown = now;
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === now)));
+    const c = CAMPAIGNS[now];
+    if (live && c) live.textContent = `Кампания ${now + 1} из ${CAMPAIGNS.length}: ${c.name}`;
   });
 
   // Выход: ссылка в зал «Война»
