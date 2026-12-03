@@ -64,12 +64,12 @@ interface Pose {
 
 // Внутри окна камера медленно наезжает (radius уменьшается) и чуть обходит макет
 const POSES: Pose[] = [
-  { target: [0.7, 0, 0.2], radius: [7.4, 7], height: [6.8, 6.3], azimuth: [0, 0.06] }, // общий план
+  { target: [0, 0.3, 0.1], radius: [8.9, 8.6], height: [9.8, 9.4], azimuth: [0, 0.04] }, // общий план
   { target: [0.4, 1.5, -0.8], radius: [12.5, 10.5], height: [3.4, 2.9], azimuth: [-0.55, -0.32] }, // Москва
-  { target: [0, 0.35, 0], radius: [11.5, 9.5], height: [4, 3.2], azimuth: [0.55, 0.8] }, // Мидуэй
+  { target: [0, 0.35, -0.6], radius: [11.5, 9.5], height: [4.2, 3.4], azimuth: [0.45, 0.7] }, // Мидуэй
   { target: [0, 1, -0.3], radius: [10.5, 8.8], height: [3.8, 3.1], azimuth: [-0.35, -0.12] }, // Сталинград
   { target: [0, 0.2, 0], radius: [8.5, 6.4], height: [4.6, 3.5], azimuth: [0.45, 0.22] }, // Курск
-  { target: [0, 1.3, -0.4], radius: [12, 10.2], height: [3.9, 3.3], azimuth: [0.5, 0.28] }, // Нормандия
+  { target: [0, 0.6, 0], radius: [11.5, 9.5], height: [3.6, 3], azimuth: [0.55, 0.3] }, // Нормандия
 ];
 
 /** Положение камеры и точка взгляда при прогрессе p. На границе окон сцена под столом — там камера переставляется. */
@@ -89,13 +89,13 @@ export function cameraAt(p: number): { pos: Vec3; target: Vec3; stage: number } 
 
 // ── Общий план: рельефная карта ──────────────────────────────────────────────────────────
 
-/** Окно карты: от Ла-Манша до Мидуэя (долготы к востоку от 180° — со сдвигом +360°). */
-export const MAP_WINDOW = { west: -20, east: 200, south: 5, north: 72 };
-const MAP_K = 0.04;
-const MAP_LAT_STRETCH = 1.3; // равнопромежуточная проекция сплющивает высокие широты
+/** Окно карты: весь мир без Антарктиды; центральный меридиан 10° в.д., за 180° — продолжение к востоку. */
+export const MAP_WINDOW = { west: -170, east: 190, south: -57, north: 80 };
+const MAP_K = 0.03;
+const MAP_LAT_STRETCH = 1.15; // равнопромежуточная проекция сплющивает высокие широты
 
 /** Долгота в окне карты: западное полушарие за 180° — продолжение к востоку. */
-export const unwrapLon = (lon: number) => (lon < -30 ? lon + 360 : lon);
+export const unwrapLon = (lon: number) => (lon < MAP_WINDOW.west ? lon + 360 : lon);
 
 /** Проекция (долгота, широта) → (x, z) стола общего плана. */
 export function project(lon: number, lat: number): [x: number, z: number] {
@@ -136,22 +136,45 @@ export function clipRing(ring: Pt[], w: number, e: number, s: number, n: number)
 const rim = (x: number, z: number, rx: number, rz: number) =>
   1 - smoothstep(0.75, 1, Math.hypot(x / rx, z / rz));
 
-/** Москва: заснеженная площадь перед стеной, бруствер на переднем плане. */
+const gauss = (d: number, w: number) => Math.exp(-((d / w) ** 2));
+
+/** Москва: неровная заснеженная равнина, овраг слева, вал с ежами на переднем плане. */
 export function moscowGround(x: number, z: number) {
-  const berm = 0.16 * Math.exp(-(((z - 2.6) / 0.22) ** 2)) * (1 - smoothstep(4, 5.5, Math.abs(x)));
-  const drift = 0.04 * Math.sin(x * 1.7 + z * 0.9) + 0.03 * Math.sin(x * 4.1 - z * 2.3);
-  return (0.12 + berm + drift) * rim(x, z, 7.5, 6) - 0.05;
+  const berm = 0.16 * gauss(z - 2.6, 0.22) * (1 - smoothstep(4, 5.5, Math.abs(x)));
+  const drift =
+    0.06 * Math.sin(x * 0.9 + z * 0.6) +
+    0.04 * Math.sin(x * 1.7 + z * 0.9) +
+    0.02 * Math.sin(x * 4.1 - z * 2.3);
+  // Овраг: извилистое русло слева, мельче к стене
+  const ravineZ = 1.4 + 0.45 * Math.sin(x * 0.7);
+  const ravine = -0.3 * gauss(z - ravineZ, 0.32) * smoothstep(-1.2, -2.6, x);
+  return (0.14 + berm + drift + ravine) * rim(x, z, 7.5, 6) - 0.05;
 }
+
+/** Лесополосы под Москвой: справа и слева за угловыми башнями (x, z). */
+export const MOSCOW_TREES: Pt[] = Array.from({ length: 46 }, (_, k): Pt => {
+  const side = k % 2 ? 1 : -1;
+  const n = Math.floor(k / 2);
+  return [
+    side * (5.6 + (n % 4) * 0.42 + Math.sin(k * 1.7) * 0.12),
+    -2.6 + n * 0.22 + Math.cos(k) * 0.08,
+  ];
+});
 
 /** Ось Волги у Сталинграда (z как функция x): река перед высоким правым берегом. */
 export const volgaZ = (x: number) => 2.4 + 0.25 * Math.sin(x * 0.45);
 
-/** Сталинград: высокий берег, обрыв к Волге. */
+/** Сталинград: высокий террасированный правый берег с балками, спуск к Волге. */
 export function stalingradGround(x: number, z: number) {
-  const bank = 0.55 * (1 - smoothstep(volgaZ(x) - 1.1, volgaZ(x) - 0.3, z));
-  const river = -0.35 * smoothstep(volgaZ(x) - 0.3, volgaZ(x) + 0.1, z);
+  const v = volgaZ(x);
+  const terrace = 0.45 * (1 - smoothstep(v - 0.75, v - 0.25, z));
+  const upper = 0.3 * (1 - smoothstep(v - 2.2, v - 1.7, z));
+  const river = -0.4 * smoothstep(v - 0.45, v + 0.45, z);
+  // Балки: овраги поперёк берега, глубже к реке
+  const ravines =
+    (-0.32 * gauss(x + 3.8, 0.38) - 0.26 * gauss(x - 4.4, 0.34)) * smoothstep(v - 3.6, v - 0.6, z);
   const uneven = 0.03 * Math.sin(x * 2.3) * Math.cos(z * 1.9);
-  return (0.08 + bank + river + uneven) * rim(x, z, 8, 6.5) - 0.05;
+  return (0.05 + terrace + upper + river + ravines + uneven) * rim(x, z, 8, 6.5) - 0.05;
 }
 
 type Seg = [Pt, Pt];
@@ -174,34 +197,57 @@ function distToSeg(x: number, z: number, [a, b]: Seg) {
   return Math.hypot(x - (a[0] + t * dx), z - (a[1] + t * dz));
 }
 
-/** Курск: пересечённая степь, траншеи врезаны в рельеф (ров и бруствер). */
+/** Противотанковый ров перед рубежом обороны: линия z = DITCH_Z. */
+export const DITCH_Z = -1.7;
+
+/** Курск: мягко всхолмлённая лесостепь с ложбинами, траншеи и ров врезаны в рельеф. */
 export function kurskGround(x: number, z: number) {
   const hills =
-    0.22 * Math.sin(x * 0.55 + 0.4) * Math.cos(z * 0.5) + 0.08 * Math.sin(x * 1.6 - z * 1.1);
+    0.16 * Math.sin(x * 0.45 + 0.4) * Math.cos(z * 0.4) + 0.06 * Math.sin(x * 1.3 - z * 0.9);
+  const hollows = -0.14 * gauss(x - 2.4 * Math.sin(z * 0.5) - 1.5, 0.7) - 0.1 * gauss(z + 4.2, 0.6);
   let d = Infinity;
   for (const s of KURSK_SEGMENTS) d = Math.min(d, distToSeg(x, z, s));
-  const trench =
-    -0.16 * (1 - smoothstep(0.03, 0.07, d)) + 0.05 * Math.exp(-(((d - 0.11) / 0.04) ** 2));
-  return (0.3 + hills + trench) * rim(x, z, 8, 6.5) - 0.05;
+  const trench = -0.16 * (1 - smoothstep(0.03, 0.07, d)) + 0.05 * gauss(d - 0.11, 0.04);
+  // Ров: трапеция с отвалом грунта на стороне обороны
+  const dz = z - DITCH_Z;
+  const ditch =
+    (-0.2 * (1 - smoothstep(0.06, 0.16, Math.abs(dz))) + 0.06 * gauss(dz - 0.28, 0.08)) *
+    (1 - smoothstep(5.5, 6.5, Math.abs(x)));
+  return (0.3 + hills + hollows + trench + ditch) * rim(x, z, 8, 6.5) - 0.05;
 }
 
-/** Нормандия: море → пляж → отвесный уступ (≈ 30 м) → плато. Уступ — по линии z = CLIFF_Z. */
-export const CLIFF_Z = -0.6;
+/** Нормандия: линия уреза воды (z как функция x). */
+export const shoreZ = (x: number) => 2.3 + 0.15 * Math.sin(x * 0.7);
+/** Пологий береговой склон: подъём от BLUFF.foot к BLUFF.top (по z, к плато — в −z). */
+export const BLUFF = { top: -1.9, foot: 0.5, height: 1.15 };
+
+/**
+ * Нормандия (по образу Омаха-Бич): море → широкий песчано-галечный пляж → пологий склон
+ * (≈ 30°) с неровностями и лощинами-выходами → плато.
+ */
 export function normandyGround(x: number, z: number) {
-  const edge = CLIFF_Z + 0.18 * Math.sin(x * 1.3) + 0.08 * Math.sin(x * 3.7);
-  const cliff = 1 - smoothstep(edge - 0.08, edge + 0.22, z);
-  // Скальная фактура уступа: несколько частот, сильнее всего на самом склоне
-  const rock =
-    (0.12 * Math.sin(x * 9 + z * 5) +
-      0.07 * Math.sin(x * 23 - z * 7) +
-      0.04 * Math.sin(x * 47 + 1)) *
-    cliff *
-    (1 - cliff) *
-    4;
-  const beach = 0.08 * (1 - smoothstep(0.8, 2.2, z)) - 0.25 * smoothstep(1.4, 2.6, z);
-  // Горизонтальные пласты: уступ читается как скала, а не как складки ткани
-  const strata = 0.03 * Math.sin(cliff * Math.PI * 10);
-  return (lerp(beach, 2.0, cliff) + strata + rock) * rim(x, z, 8, 7) - 0.05;
+  const s = shoreZ(x);
+  const beach =
+    0.18 * (1 - smoothstep(BLUFF.foot - 0.1, s + 0.3, z)) - 0.32 * smoothstep(s, s + 1.2, z);
+  const rise = BLUFF.height * (1 - smoothstep(BLUFF.top, BLUFF.foot, z));
+  const slope = rise * (1 - rise / BLUFF.height) * 4; // 1 на середине склона, 0 у подножия и на плато
+  const uneven = (0.1 * Math.sin(x * 1.3 + z * 0.8) + 0.05 * Math.sin(x * 3.1 - z * 1.7)) * slope;
+  // Лощины-выходы с пляжа (draws)
+  const draws = (-0.35 * gauss(x + 3.2, 0.55) - 0.3 * gauss(x - 3, 0.5)) * (rise / BLUFF.height);
+  return (beach + rise + uneven + draws) * rim(x, z, 8, 7) - 0.05;
+}
+
+/** Мидуэй: центр атолла (на дальнем плане) и радиус рифа. */
+export const ATOLL = { x: 0.6, z: -4.4, reef: 1.6 };
+
+/** Мидуэй: океанское дно, кольцо рифа, мелкая лагуна и два низких острова. */
+export function midwayGround(x: number, z: number) {
+  const r = Math.hypot((x - ATOLL.x) / 1.15, (z - ATOLL.z) / 0.85);
+  const lagoon = 0.33 * (1 - smoothstep(ATOLL.reef - 0.2, ATOLL.reef, r));
+  const reef = 0.6 * gauss(r - ATOLL.reef, 0.16);
+  const sand = 0.55 * gauss(Math.hypot(x - ATOLL.x + 0.7, (z - ATOLL.z - 0.75) * 1.4), 0.5);
+  const eastern = 0.55 * gauss(Math.hypot(x - ATOLL.x - 0.75, (z - ATOLL.z - 0.7) * 1.6), 0.45);
+  return Math.min(0.12, -0.45 + lagoon + reef + sand + eastern) * rim(x, z, 9, 7.5) - 0.05;
 }
 
 /** Уровень воды диорам — чуть выше стола. */

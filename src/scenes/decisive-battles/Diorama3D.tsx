@@ -7,12 +7,12 @@ import {
   BufferGeometry,
   CanvasTexture,
   ExtrudeGeometry,
+  type FogExp2,
   type Group,
   MathUtils,
   PMREMGenerator,
   Shape,
   SRGBColorSpace,
-  type Sprite,
   Vector3,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -27,6 +27,7 @@ import {
   rand,
   StalingradStage,
   useKit,
+  Water,
 } from './DioramaModels';
 import styles from './DecisiveBattlesScene.module.css';
 import { DECISIVE_BATTLES_ID } from './timeline';
@@ -34,7 +35,7 @@ import { DECISIVE_BATTLES_ID } from './timeline';
 /**
  * Ленивый модуль 3D-экспозиции «Пять решающих кампаний» (Этап 5.5): единственное место
  * (вместе с DioramaModels), где импортируются three и @react-three/fiber.
- * Общий план — рельефная карта с пятью янтарными маяками; дальше по прокрутке на подиум
+ * Общий план — рельефная карта мира с пятью кликабельными стрелками-табличками; дальше по прокрутке на подиум
  * по очереди поднимаются пять отдельных диорам. Свет низкий боковой, с контровым, в дымке.
  */
 
@@ -73,8 +74,8 @@ function buildLand(json: LandJson) {
     for (const poly of polys) {
       const outer = poly[0];
       if (!outer) continue;
-      // Кольцо целиком в западном полушарии (Чукотка за 180°, Аляска) — продолжение к востоку
-      const shift = Math.max(...outer.map((p) => p[0])) < -30 ? 360 : 0;
+      // Кольцо за антимеридианом (Чукотка, Алеуты) — продолжение России к востоку от 180°
+      const shift = Math.max(...outer.map((p) => p[0])) < -150 ? 360 : 0;
       const clipped = clipRing(
         outer.map(([lon, lat]) => [lon + shift, lat]),
         west,
@@ -83,8 +84,8 @@ function buildLand(json: LandJson) {
         north,
       );
       if (clipped.length < 3) continue;
-      // project сам переносит западные долготы: передаём исходные
-      const pts = clipped.map(([lon, lat]) => project(lon - shift, lat));
+      // После отсечения долготы уже в окне карты: project их не переносит
+      const pts = clipped.map(([lon, lat]) => project(lon, lat));
       const s = new Shape();
       pts.forEach(([x, z], i) => (i === 0 ? s.moveTo(x, -z) : s.lineTo(x, -z)));
       shapes.push(s);
@@ -107,9 +108,9 @@ function useGraticule() {
     const { west, east, south, north } = MAP_WINDOW;
     const pts: number[] = [];
     const add = (a: [number, number], b: [number, number]) =>
-      pts.push(a[0], 0.005, a[1], b[0], 0.005, b[1]);
-    for (let lon = -10; lon <= 190; lon += 10) add(project(lon, south), project(lon, north));
-    for (let lat = 10; lat <= 70; lat += 10) add(project(west, lat), project(east, lat));
+      pts.push(a[0], 0.03, a[1], b[0], 0.03, b[1]);
+    for (let lon = -170; lon <= 190; lon += 10) add(project(lon, south), project(lon, north));
+    for (let lat = -50; lat <= 80; lat += 10) add(project(west, lat), project(east, lat));
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(pts), 3));
     return g;
@@ -118,71 +119,154 @@ function useGraticule() {
   return geometry;
 }
 
-/** Мягкое свечение маяка: радиальный градиент на холсте. */
-function useGlowTexture() {
+/** Табличка над стрелкой: тёмная плашка с тонкой бронзовой рамкой, текст слоновой кости. */
+function useLabelTexture(text: string) {
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
     const ctx = canvas.getContext('2d');
+    const font = '600 44px "IBM Plex Mono", ui-monospace, monospace';
+    const pad = 28;
+    let w = 600;
     if (ctx) {
-      const grd = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-      grd.addColorStop(0, 'rgba(255,214,150,1)');
-      grd.addColorStop(0.25, 'rgba(224,164,83,0.55)');
-      grd.addColorStop(1, 'rgba(224,164,83,0)');
-      ctx.fillStyle = grd;
-      ctx.fillRect(0, 0, 128, 128);
+      ctx.font = font;
+      w = Math.ceil(ctx.measureText(text).width) + pad * 2;
+    }
+    canvas.width = w;
+    canvas.height = 88;
+    if (ctx) {
+      ctx.fillStyle = 'rgba(14,14,13,0.86)';
+      ctx.fillRect(0, 0, w, 88);
+      ctx.strokeStyle = PALETTE.bronze;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, w - 3, 85);
+      ctx.font = font;
+      ctx.fillStyle = PALETTE.ivory;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, pad, 46);
     }
     const t = new CanvasTexture(canvas);
     t.colorSpace = SRGBColorSpace;
+    t.anisotropy = 4;
     return t;
-  }, []);
+  }, [text]);
   useEffect(() => () => texture.dispose(), [texture]);
   return texture;
 }
 
-function Beacon({ at, phase, glow }: { at: [number, number]; phase: number; glow: CanvasTexture }) {
-  const sprite = useRef<Sprite>(null);
-  useFrame((state) => {
-    const k = 1 + 0.18 * Math.sin(state.clock.elapsedTime * 1.6 + phase);
-    sprite.current?.scale.setScalar(0.2 * k);
-  });
+export interface MapMarker {
+  /** Подпись таблички, например «МОСКВА · 1941» */
+  label: string;
+  /** [долгота, широта] из реестра событий */
+  at: [number, number];
+}
+
+/**
+ * Высота стрелки и сторона таблички для каждой кампании: Москва, Курск и Сталинград на
+ * карте почти в одной точке — таблички разнесены по высоте и в стороны, чтобы не перекрываться.
+ */
+const MARKER_LAYOUT: { height: number; anchor: number }[] = [
+  { height: 1.45, anchor: 0.5 }, // Москва
+  { height: 0.75, anchor: 0.5 }, // Мидуэй
+  { height: 0.8, anchor: 0 }, // Сталинград — табличка вправо
+  { height: 0.32, anchor: 1 }, // Курск — табличка влево
+  { height: 1.05, anchor: 0.5 }, // Нормандия
+];
+
+const LABEL_H = 0.26;
+const HOVER = '#f0b86a';
+
+/** Карта на подиуме: кликать по стрелкам можно, только пока она поднята. */
+const mapLive = () => (stageRise(progress())[0] ?? 0) > 0.9;
+
+/** 3D-стрелка над местом кампании: бронзовый шток, наконечник вниз, табличка; клик — переход. */
+function Marker({
+  marker,
+  index,
+  labelScale,
+  onSelect,
+}: {
+  marker: MapMarker;
+  index: number;
+  labelScale: number;
+  onSelect: (i: number) => void;
+}) {
+  const [hover, setHover] = useState(false);
+  const label = useLabelTexture(marker.label);
+  const layout = MARKER_LAYOUT[index] ?? { height: 0.8, anchor: 0.5 };
+  // Таблички крупнее — и штоки длиннее, чтобы разнос по высоте сохранился
+  const height = layout.height * labelScale;
+  const { anchor } = layout;
+  const [x, z] = project(marker.at[0], marker.at[1]);
+  const h = LABEL_H * labelScale;
+  const w = (h * label.image.width) / label.image.height;
+  const color = hover ? HOVER : PALETTE.bronze;
+  const leave = () => {
+    setHover(false);
+    document.body.style.cursor = '';
+  };
+  useEffect(() => () => void (document.body.style.cursor = ''), []);
   return (
-    <group position={[at[0], 0.1, at[1]]}>
-      <mesh>
-        <sphereGeometry args={[0.035, 16, 12]} />
-        <meshBasicMaterial color={PALETTE.amber} toneMapped={false} />
-      </mesh>
-      <mesh position-y={0.35}>
-        <cylinderGeometry args={[0.003, 0.003, 0.7, 4]} />
-        <meshBasicMaterial
-          color={PALETTE.amber}
-          transparent
-          opacity={0.45}
-          blending={AdditiveBlending}
-          depthWrite={false}
-          toneMapped={false}
+    <group
+      position={[x, 0.09, z]}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        if (!mapLive()) return;
+        setHover(true);
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={leave}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!mapLive()) return;
+        leave();
+        onSelect(index);
+      }}
+    >
+      <mesh position-y={0.07} rotation-x={Math.PI} castShadow>
+        <coneGeometry args={[0.05, 0.14, 16]} />
+        <meshStandardMaterial
+          color={color}
+          emissive={PALETTE.amber}
+          emissiveIntensity={hover ? 0.9 : 0.35}
+          metalness={0.55}
+          roughness={0.35}
         />
       </mesh>
-      <sprite ref={sprite}>
-        <spriteMaterial
-          map={glow}
-          transparent
-          depthWrite={false}
-          blending={AdditiveBlending}
-          toneMapped={false}
-        />
+      <mesh position-y={(0.14 + height) / 2} castShadow>
+        <cylinderGeometry args={[0.008, 0.008, height - 0.14, 6]} />
+        <meshStandardMaterial color={color} metalness={0.55} roughness={0.38} />
+      </mesh>
+      <sprite position-y={height + h * 0.55} scale={[w, h, 1]} center={[anchor, 0.5]}>
+        <spriteMaterial map={label} color={hover ? HOVER : '#ffffff'} toneMapped={false} />
       </sprite>
+      {/* Невидимая зона клика вокруг штока: в стрелку легко попасть и пальцем */}
+      <mesh position-y={height / 2}>
+        <cylinderGeometry args={[0.12, 0.12, height, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
     </group>
   );
 }
 
 const LAND_URL = `${import.meta.env.BASE_URL}map/ne_110m_land.geojson`;
 
-function OverviewMap({ places }: { places: readonly ([number, number] | null)[] }) {
+// Охват карты в координатах сцены: океан и бронзовая рама по нему
+const [MAP_X0, MAP_Z0] = project(MAP_WINDOW.west, MAP_WINDOW.north);
+const [MAP_X1, MAP_Z1] = project(MAP_WINDOW.east, MAP_WINDOW.south);
+const MAP_SEA: [number, number] = [MAP_X1 - MAP_X0, MAP_Z1 - MAP_Z0];
+
+function OverviewMap({
+  markers,
+  narrow,
+  onSelect,
+}: {
+  markers: readonly (MapMarker | null)[];
+  narrow: boolean;
+  onSelect: (i: number) => void;
+}) {
   const { m } = useKit();
   const [land, setLand] = useState<ExtrudeGeometry | null>(null);
   const graticule = useGraticule();
-  const glow = useGlowTexture();
   useEffect(() => {
     const abort = new AbortController();
     let built: ExtrudeGeometry | null = null;
@@ -193,21 +277,35 @@ function OverviewMap({ places }: { places: readonly ([number, number] | null)[] 
         built = buildLand(json);
         setLand(built);
       })
-      // Без подложки остаются маяки на плите: сбой загрузки не ошибка экспозиции
+      // Без подложки остаются стрелки на плите: сбой загрузки не ошибка экспозиции
       .catch(() => undefined);
     return () => {
       abort.abort();
       built?.dispose();
     };
   }, []);
+  // На узком экране карта целиком помещается только уменьшенной; таблички — крупнее
   return (
-    <group>
+    <group scale={narrow ? 0.5 : 1}>
+      <mesh material={m.patina} position-y={-0.02} receiveShadow>
+        <boxGeometry args={[MAP_SEA[0] + 0.36, 0.06, MAP_SEA[1] + 0.36]} />
+      </mesh>
+      <Water size={MAP_SEA} />
       {land && <mesh geometry={land} material={m.land} castShadow receiveShadow />}
       <lineSegments geometry={graticule}>
         <lineBasicMaterial color={PALETTE.ivory} transparent opacity={0.1} />
       </lineSegments>
-      {places.map(
-        (p, i) => p && <Beacon key={i} at={project(p[0], p[1])} phase={i * 1.3} glow={glow} />,
+      {markers.map(
+        (mk, i) =>
+          mk && (
+            <Marker
+              key={i}
+              marker={mk}
+              index={i}
+              labelScale={narrow ? 1.9 : 1}
+              onSelect={onSelect}
+            />
+          ),
       )}
     </group>
   );
@@ -293,22 +391,29 @@ function Dust({ count }: { count: number }) {
   );
 }
 
-/** Камера по прогрессу: медленный наезд и облёт внутри окна, лёгкий сдвиг от курсора. */
+/**
+ * Камера по прогрессу: медленный наезд и облёт внутри окна, лёгкий сдвиг от курсора.
+ * Макет уходит из-под подписей (на широком экране — вправо, на узком — вниз); общий план
+ * карты сдвинут меньше, чтобы карта мира поместилась целиком. Дымка на карте реже.
+ */
 function Rig() {
   const pointer = usePointer();
   const look = useRef(new Vector3());
   const goal = useRef(new Vector3());
-  // Макет уходит из-под подписей: на широком экране — вправо, на узком — вниз
+  const offset = useRef<number | null>(null);
   const camera = useThree((s) => s.camera);
-  const size = useThree((s) => s.size);
-  useEffect(() => {
-    const { width: w, height: h } = size;
-    if (w >= 900) camera.setViewOffset(w, h, -w * 0.17, 0, w, h);
-    else camera.setViewOffset(w, h, 0, -h * 0.24, w, h);
-    return () => camera.clearViewOffset();
-  }, [camera, size]);
+  useEffect(() => () => camera.clearViewOffset(), [camera]);
   useFrame((state, delta) => {
-    const { pos, target } = cameraAt(progress());
+    const { pos, target, stage } = cameraAt(progress());
+    const { width: w, height: h } = state.size;
+    const wide = w >= 900;
+    const want = stage === 0 ? (wide ? 0.05 : 0.12) : wide ? 0.17 : 0.24;
+    offset.current =
+      offset.current === null ? want : MathUtils.damp(offset.current, want, 3, delta);
+    if (wide) state.camera.setViewOffset(w, h, -w * offset.current, 0, w, h);
+    else state.camera.setViewOffset(w, h, 0, -h * offset.current, w, h);
+    const fog = state.scene.fog as FogExp2 | null;
+    if (fog) fog.density = MathUtils.damp(fog.density, stage === 0 ? 0.022 : 0.055, 3, delta);
     const cam = state.camera;
     cam.position.x = MathUtils.damp(cam.position.x, pos[0] + pointer.current.x * 0.35, 3, delta);
     cam.position.y = MathUtils.damp(cam.position.y, pos[1] - pointer.current.y * 0.15, 3, delta);
@@ -330,8 +435,10 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
 }
 
 interface Props {
-  /** Места кампаний из реестра событий: [долгота, широта] или null, если места нет */
-  places: readonly ([number, number] | null)[];
+  /** Стрелки кампаний на карте (место из реестра событий) или null, если места нет */
+  markers: readonly (MapMarker | null)[];
+  /** Клик по стрелке: переход к кампании, как кнопка переключателя */
+  onSelect: (index: number) => void;
   /** Секция у экрана: вне его кадры не рисуются */
   running: boolean;
   /** Узкий экран: шире угол обзора, меньше частиц */
@@ -339,7 +446,7 @@ interface Props {
   onReady: () => void;
 }
 
-export default function Diorama3D({ places, running, narrow, onReady }: Props) {
+export default function Diorama3D({ markers, onSelect, running, narrow, onReady }: Props) {
   const start = cameraAt(progress());
   return (
     <div className={styles.diorama}>
@@ -380,7 +487,7 @@ export default function Diorama3D({ places, running, narrow, onReady }: Props) {
         <KitProvider>
           <Table />
           <Stage index={0}>
-            <OverviewMap places={places} />
+            <OverviewMap markers={markers} narrow={narrow} onSelect={onSelect} />
           </Stage>
           <Stage index={1}>
             <MoscowStage />

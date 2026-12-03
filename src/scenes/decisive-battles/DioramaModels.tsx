@@ -12,42 +12,57 @@ import {
   AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
+  type BufferGeometry,
   CanvasTexture,
   CatmullRomCurve3,
+  Color,
+  ConeGeometry,
   CylinderGeometry,
+  Euler,
   ExtrudeGeometry,
+  IcosahedronGeometry,
   type InstancedMesh,
   LatheGeometry,
   type Material,
+  Matrix4,
   MeshBasicMaterial,
+  type MeshPhysicalMaterial,
   MeshStandardMaterial,
   type MeshStandardMaterialParameters,
   NoColorSpace,
   Object3D,
   Path,
   PlaneGeometry,
+  Quaternion,
   RepeatWrapping,
   Shape,
   ShapeGeometry,
+  SphereGeometry,
   type Texture,
   Vector2,
   Vector3,
-  type BufferGeometry,
 } from 'three';
 import {
-  CLIFF_Z,
+  ATOLL,
+  BLUFF,
+  KURSK_TRENCHES,
   kurskGround,
+  midwayGround,
+  MOSCOW_TREES,
   moscowGround,
   normandyGround,
+  shoreZ,
   stalingradGround,
   type Vec3,
+  volgaZ,
   WATER_Y,
 } from './diorama';
 
 /**
  * Диорамы «Пяти решающих кампаний» (Этап 5.5): архитектурно-музейные макеты из примитивов
- * three в одной палитре — графит, патинированная бронза, слоновая кость, бордо только
- * для тактических знаков. Каждая кампания — отдельная сцена в своём масштабе. Без людей.
+ * three — графит, патинированная бронза, слоновая кость, приглушённые природные тона
+ * рельефа и глубокая синяя вода; бордо только у тактических знаков. Каждая кампания —
+ * отдельная сцена в своём масштабе. Без людей и знаков различия.
  * Общие материалы, текстуры и геометрии (kit) освобождаются явно; уникальные геометрии,
  * объявленные в JSX, освобождает R3F при размонтировании.
  */
@@ -124,7 +139,7 @@ function createTextures() {
     const seam = y % 16 < 2 || bx < 2;
     return seam ? 0.15 : 0.7 + (noise[k] ?? 0) * 0.3;
   };
-  // Рябь: нормали из производных шума
+  // Волны: нормали из производных шума
   const ripple = fbm(size, 4);
   const normal = (img: ImageData) => {
     for (let k = 0; k < size * size; k++) {
@@ -153,7 +168,7 @@ function createTextures() {
 
 // ── Общий набор: материалы и геометрии ───────────────────────────────────────────────────
 
-// Палитра экспозиции (бриф ревью): графит, бронза, слоновая кость, бордо
+// Палитра экспозиции: графит, бронза, слоновая кость, бордо; вода — глубокий синий
 export const PALETTE = {
   black: '#0a0a09',
   graphite: '#2a2824',
@@ -162,6 +177,8 @@ export const PALETTE = {
   ivory: '#efe8d8',
   tactical: '#7a2323',
   amber: '#e0a453',
+  sea: '#12304d',
+  lagoon: '#2c6470',
 };
 
 function createKit() {
@@ -185,34 +202,48 @@ function createKit() {
       ...extra,
     });
   const m = {
-    terrain: matte(PALETTE.graphite, { bumpMap: t.relief, bumpScale: 1.4 }),
+    // Рельеф: цвета вершин (снег, песок, скала, степь, пена) на белой основе
+    ground: matte('#ffffff', { vertexColors: true, bumpMap: t.relief, bumpScale: 1.4 }),
     land: matte('#57524a', { bumpMap: t.relief, bumpScale: 1 }),
-    snow: matte('#57534a', { bumpMap: t.relief, bumpScale: 1.2 }),
+    earth: matte('#4a4434', { bumpMap: t.relief, bumpScale: 1.4 }),
     stone: matte(PALETTE.graphite, { bumpMap: t.brick, bumpScale: 0.8 }),
-    concrete: matte('#33302b', { bumpScale: 2 }),
+    concrete: matte('#4a463e', { bumpScale: 2 }),
     deep: matte(PALETTE.graphiteDeep),
     hole: new MeshStandardMaterial({ color: PALETTE.black, roughness: 1 }),
+    fir: matte('#2b302a'),
+    snowcap: matte('#9b968b'),
+    crown: matte('#3c4031'),
+    net: matte('#46463a', { transparent: true, opacity: 0.88 }),
     bronze: metal(PALETTE.bronze),
     patina: metal('#8f8166', { roughness: 0.48 }),
+    gold: metal('#d6b46a', { metalness: 0.85, roughness: 0.25 }),
     ivory: metal(PALETTE.ivory, { metalness: 0.15, roughness: 0.5 }),
     tactical: new MeshStandardMaterial({
       color: PALETTE.tactical,
       emissive: PALETTE.tactical,
-      emissiveIntensity: 0.6,
+      emissiveIntensity: 0.7,
       metalness: 0.3,
       roughness: 0.45,
     }),
     foam: new MeshBasicMaterial({
       color: PALETTE.ivory,
       transparent: true,
-      opacity: 0.1,
+      opacity: 0.16,
+      depthWrite: false,
+    }),
+    lagoon: new MeshStandardMaterial({
+      color: PALETTE.lagoon,
+      roughness: 0.2,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.72,
       depthWrite: false,
     }),
     haze: new MeshStandardMaterial({
       color: PALETTE.ivory,
       roughness: 0.6,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.24,
       depthWrite: false,
     }),
     trail: new MeshBasicMaterial({
@@ -226,11 +257,12 @@ function createKit() {
   };
   // Профиль аэростата: гладкое веретено, тупой нос и сужение к оперению
   const balloonProfile = Array.from({ length: 17 }, (_, k) => {
-    const t = k / 16;
-    return new Vector2(0.08 * Math.sin(Math.PI * t) ** 0.8 * (1 - 0.25 * t), t * 0.31);
+    const s = k / 16;
+    return new Vector2(0.08 * Math.sin(Math.PI * s) ** 0.8 * (1 - 0.25 * s), s * 0.31);
   });
   const g = {
     box: new BoxGeometry(1, 1, 1),
+    rivet: new SphereGeometry(0.5, 6, 4),
     iBeam: extrude(iBeamShape(0.06, 0.06, 0.014), 0.5),
     track: extrude(stadiumShape(0.42, 0.09), 0.065),
     wheel: new CylinderGeometry(0.03, 0.03, 0.07, 12).rotateX(Math.PI / 2),
@@ -248,8 +280,9 @@ function createKit() {
       0.004,
     ),
     turret: new CylinderGeometry(0.068, 0.085, 0.06, 14),
+    cupola: new CylinderGeometry(0.022, 0.024, 0.03, 10),
     barrel: new CylinderGeometry(0.007, 0.009, 0.32, 8).rotateZ(-Math.PI / 2),
-    muzzle: new CylinderGeometry(0.012, 0.012, 0.03, 8).rotateZ(-Math.PI / 2),
+    brake: new BoxGeometry(0.03, 0.02, 0.026),
     hatch: new CylinderGeometry(0.025, 0.025, 0.015, 10),
     // Каземат сбоку: козырёк над амбразурой, скат крыши к тылу
     bunker: extrude(
@@ -275,8 +308,14 @@ function createKit() {
       ]),
     ).rotateX(-Math.PI / 2),
     fuselage: new CylinderGeometry(0.022, 0.012, 0.3, 10).rotateZ(Math.PI / 2),
+    spinner: new ConeGeometry(0.012, 0.03, 8).rotateZ(-Math.PI / 2),
     wing: new BoxGeometry(0.07, 0.007, 0.38),
     tailplane: new BoxGeometry(0.04, 0.005, 0.13),
+    tailFin: new BoxGeometry(0.05, 0.05, 0.005),
+    blade: new BoxGeometry(0.004, 0.1, 0.012),
+    fir: new ConeGeometry(0.5, 1, 7),
+    crown: new IcosahedronGeometry(0.5, 1),
+    mine: new CylinderGeometry(0.5, 0.5, 0.35, 10),
   };
   return { m, g, t };
 }
@@ -321,6 +360,17 @@ function rectPath(x: number, y: number, w: number, h: number) {
   p.lineTo(x + w, y);
   p.lineTo(x + w, y + h);
   p.lineTo(x, y + h);
+  p.closePath();
+  return p;
+}
+
+/** Арочный проём: прямоугольник с полукруглым верхом. */
+function archPath(x: number, y: number, w: number, h: number) {
+  const p = new Path();
+  p.moveTo(x, y);
+  p.lineTo(x + w, y);
+  p.lineTo(x + w, y + h - w / 2);
+  p.absarc(x + w / 2, y + h - w / 2, w / 2, 0, Math.PI, false);
   p.closePath();
   return p;
 }
@@ -377,7 +427,20 @@ interface Xform {
   s?: Vec3;
 }
 
-/** Много одинаковых деталей одним вызовом отрисовки (обломки, переплёты, прибой). */
+const UP = new Vector3(0, 1, 0);
+
+/** Стержень от a до b (единичный куб, вытянутый по Y): фермы, стрелы кранов, тетраэдры. */
+function strut(a: Vec3, b: Vec3, thick: number): Xform {
+  const va = new Vector3(...a);
+  const d = new Vector3(...b).sub(va);
+  const len = d.length();
+  const q = new Quaternion().setFromUnitVectors(UP, d.clone().normalize());
+  const e = new Euler().setFromQuaternion(q);
+  const mid = va.addScaledVector(d, 0.5);
+  return { p: [mid.x, mid.y, mid.z], r: [e.x, e.y, e.z], s: [thick, len, thick] };
+}
+
+/** Много одинаковых деталей одним вызовом отрисовки (обломки, ежи, переплёты, деревья). */
 function Instances({
   geometry,
   material,
@@ -386,7 +449,7 @@ function Instances({
 }: {
   geometry: BufferGeometry;
   material: Material;
-  items: Xform[];
+  items: (Xform | Matrix4)[];
   shadows?: boolean;
 }) {
   const ref = useRef<InstancedMesh>(null);
@@ -394,7 +457,12 @@ function Instances({
     const mesh = ref.current;
     if (!mesh) return;
     const o = new Object3D();
-    items.forEach(({ p, r = [0, 0, 0], s = [1, 1, 1] }, k) => {
+    items.forEach((it, k) => {
+      if (it instanceof Matrix4) {
+        mesh.setMatrixAt(k, it);
+        return;
+      }
+      const { p, r = [0, 0, 0], s = [1, 1, 1] } = it;
       o.position.set(...p);
       o.rotation.set(...r);
       o.scale.set(...s);
@@ -414,42 +482,71 @@ function Instances({
   );
 }
 
-// Размеры и сетки рельефов — константы: новый массив в пропсах пересобирал бы сетку
-const SIZE_16x13: [number, number] = [16, 13];
-const SIZE_16x14: [number, number] = [16, 14];
-const SEG_MID: [number, number] = [200, 160];
-const SEG_KURSK: [number, number] = [400, 325];
-const SEG_NORMANDY: [number, number] = [220, 200];
+/** Цвета рельефа сцены (sRGB): основной покров, скала на крутых склонах, пляж у воды, дно. */
+interface Cover {
+  base: string;
+  rock: string;
+  beach?: string;
+  seabed?: string;
+}
 
-/** Рельеф сцены по функции высоты: сетка плоскости, нормали пересчитаны. */
+const FOAM = new Color('#cfc9ba');
+
+/**
+ * Рельеф сцены по функции высоты. Цвет вершины — по высоте и уклону: дно, пляж у воды,
+ * скала на крутизне; полоса пены — на линии уреза пологих берегов (на крутых она дала бы зубцы сетки).
+ */
 function Ground({
   height,
   size,
   segments,
-  material,
+  cover,
 }: {
   height: (x: number, z: number) => number;
   size: [number, number];
   segments: [number, number];
-  material: Material;
+  cover: Cover;
 }) {
+  const { m } = useKit();
   const geometry = useMemo(() => {
     const g = new PlaneGeometry(size[0], size[1], segments[0], segments[1]);
     g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position as BufferAttribute;
     for (let i = 0; i < pos.count; i++) pos.setY(i, height(pos.getX(i), pos.getZ(i)));
     g.computeVertexNormals();
+    const normal = g.attributes.normal as BufferAttribute;
+    const base = new Color(cover.base);
+    const rock = new Color(cover.rock);
+    const beach = new Color(cover.beach ?? cover.base);
+    const seabed = new Color(cover.seabed ?? '#1c2a33');
+    const c = new Color();
+    const colors = new Float32Array(pos.count * 3);
+    const step = (a: number, b: number, x: number) => {
+      const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    for (let i = 0; i < pos.count; i++) {
+      const h = pos.getY(i);
+      const ny = normal.getY(i);
+      c.copy(base);
+      if (cover.beach) c.lerp(beach, 1 - step(WATER_Y + 0.08, WATER_Y + 0.2, h));
+      c.lerp(rock, step(0.93, 0.72, ny));
+      c.lerp(seabed, step(WATER_Y - 0.01, WATER_Y - 0.08, h));
+      const foam = 1 - step(0, 0.045, Math.abs(h - WATER_Y));
+      c.lerp(FOAM, foam * 0.7 * step(0.6, 0.92, ny));
+      colors.set([c.r, c.g, c.b], i * 3);
+    }
+    g.setAttribute('color', new BufferAttribute(colors, 3));
     return g;
-  }, [height, size, segments]);
+  }, [height, size, segments, cover]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  return <mesh geometry={geometry} material={material} receiveShadow />;
+  return <mesh geometry={geometry} material={m.ground} receiveShadow />;
 }
 
-/** Тёмная зеркальная гладь: обсидиановое стекло с медленной рябью нормалей. */
-function Water({ size = 30 }: { size?: number }) {
+/** Глубокая синяя вода: мягкие волны нормалей, медленный дрейф ряби. */
+export function Water({ size }: { size: [number, number] }) {
   const { t } = useKit();
-  const ref = useRef<MeshStandardMaterial>(null);
-  // Рябь: медленный сдвиг карты нормалей
+  const ref = useRef<MeshPhysicalMaterial>(null);
   useFrame((_, delta) => {
     const map = ref.current?.normalMap;
     if (!map) return;
@@ -458,34 +555,92 @@ function Water({ size = 30 }: { size?: number }) {
   });
   return (
     <mesh position-y={WATER_Y} rotation-x={-Math.PI / 2} receiveShadow>
-      <planeGeometry args={[size, size]} />
-      <meshStandardMaterial
+      <planeGeometry args={size} />
+      {/* Слабый зеркальный отклик: низкий ключевой свет не даёт белёсого пятна */}
+      <meshPhysicalMaterial
         ref={ref}
-        color="#0d0e0e"
-        roughness={0.12}
-        metalness={0.8}
+        color={PALETTE.sea}
+        roughness={0.3}
+        metalness={0}
+        specularIntensity={0.1}
+        envMapIntensity={0.5}
         normalMap={t.water}
-        normalScale={[0.35, 0.35]}
+        normalScale={[0.3, 0.3]}
       />
     </mesh>
   );
 }
 
-/** Противотанковый «ёж»: три перекрещенных двутавра (≈ 0,35 при scale 1). */
-function Hedgehog({ at, yaw = 0, scale = 1 }: { at: Vec3; yaw?: number; scale?: number }) {
+// Размеры и сетки рельефов — константы: новый массив в пропсах пересобирал бы сетку
+const SIZE_16x13: [number, number] = [16, 13];
+const SIZE_16x14: [number, number] = [16, 14];
+const SIZE_18x15: [number, number] = [18, 15];
+const SEA_30: [number, number] = [30, 30];
+const SEA_44: [number, number] = [44, 44];
+const SEG_FINE: [number, number] = [320, 260];
+const SEG_KURSK: [number, number] = [400, 325];
+
+const COVER = {
+  moscow: { base: '#8a857a', rock: '#5a554c' },
+  midway: { base: '#8c826a', rock: '#6a6352', beach: '#8c826a', seabed: '#5d7a78' },
+  stalingrad: { base: '#4f493e', rock: '#3a352d', beach: '#62594a' },
+  kursk: { base: '#4a4b3b', rock: '#3e3a31' },
+  normandy: { base: '#4b4c3d', rock: '#4a453b', beach: '#706754' },
+} satisfies Record<string, Cover>;
+
+/**
+ * Противотанковый ёж: три перекрещенных клёпаных двутавра (≈ 0,35 при scale 1) — матрицы
+ * балок и заклёпок; top — точка крепления заряда (для береговых ежей).
+ */
+function hedgehog(at: Vec3, yaw: number, scale: number) {
+  const base = new Matrix4().compose(
+    new Vector3(...at),
+    new Quaternion().setFromEuler(new Euler(0, yaw, 0)),
+    new Vector3(scale, scale, scale),
+  );
+  const core = new Matrix4()
+    .makeTranslation(0, 0.17, 0)
+    .multiply(new Matrix4().makeRotationFromEuler(new Euler(0.62, 0, 0.62)));
+  const beamRot = [new Euler(0, 0, 0), new Euler(0, Math.PI / 2, 0), new Euler(Math.PI / 2, 0, 0)];
+  const beams = beamRot.map((e) =>
+    base.clone().multiply(core).multiply(new Matrix4().makeRotationFromEuler(e)),
+  );
+  // Заклёпки: по две на полке у концов каждой балки
+  const rivet = new Vector3(0.012, 0.012, 0.012);
+  const rivets = beams.flatMap((b) =>
+    [-0.2, 0.2].map((z) =>
+      b
+        .clone()
+        .multiply(new Matrix4().compose(new Vector3(0.018, 0.031, z), new Quaternion(), rivet)),
+    ),
+  );
+  const top = new Vector3(0, 0.37, 0).applyMatrix4(base);
+  return { beams, rivets, top };
+}
+
+function Hedgehogs({ list, mines = false }: { list: [Vec3, number, number][]; mines?: boolean }) {
   const { m, g } = useKit();
+  const parts = useMemo(() => {
+    const all = list.map(([at, yaw, scale]) => ({ ...hedgehog(at, yaw, scale), scale }));
+    return {
+      beams: all.flatMap((h) => h.beams),
+      rivets: all.flatMap((h) => h.rivets),
+      mines: all.map((h): Xform => ({
+        p: [h.top.x, h.top.y - 0.02 * h.scale, h.top.z],
+        s: [0.07 * h.scale, 0.07 * h.scale, 0.07 * h.scale],
+      })),
+    };
+  }, [list]);
   return (
-    <group position={at} rotation-y={yaw} scale={scale}>
-      <group position-y={0.17} rotation={[0.62, 0, 0.62]}>
-        <mesh {...S} geometry={g.iBeam} material={m.patina} />
-        <mesh {...S} geometry={g.iBeam} material={m.patina} rotation-y={Math.PI / 2} />
-        <mesh {...S} geometry={g.iBeam} material={m.patina} rotation-x={Math.PI / 2} />
-      </group>
-    </group>
+    <>
+      <Instances geometry={g.iBeam} material={m.patina} items={parts.beams} />
+      <Instances geometry={g.rivet} material={m.bronze} items={parts.rivets} shadows={false} />
+      {mines && <Instances geometry={g.mine} material={m.deep} items={parts.mines} />}
+    </>
   );
 }
 
-/** Кильватерный след. */
+/** Кильватерный след / пенный след на синей воде. */
 function Wake({ at, length = 1, width = 1 }: { at: Vec3; length?: number; width?: number }) {
   const { m, g } = useKit();
   return (
@@ -498,9 +653,33 @@ function Wake({ at, length = 1, width = 1 }: { at: Vec3; length?: number; width?
   );
 }
 
-// ── Москва, 1941: Спасская башня и стена, бруствер с ежами ─────────────────────────────
+/** Ели (instanced): тёмный конус и снеговая шапка. */
+function Firs({ list }: { list: [x: number, y: number, z: number, h: number][] }) {
+  const { m, g } = useKit();
+  const items = useMemo(
+    () => ({
+      body: list.map(([x, y, z, h]): Xform => ({
+        p: [x, y + h / 2, z],
+        s: [h * 0.42, h, h * 0.42],
+      })),
+      cap: list.map(([x, y, z, h]): Xform => ({
+        p: [x, y + h * 0.78, z],
+        s: [h * 0.2, h * 0.44, h * 0.2],
+      })),
+    }),
+    [list],
+  );
+  return (
+    <>
+      <Instances geometry={g.fir} material={m.fir} items={items.body} />
+      <Instances geometry={g.fir} material={m.snowcap} items={items.cap} />
+    </>
+  );
+}
 
-/** Стена с зубцами «ласточкин хвост»: контур фасада, выдавленный на толщину. */
+// ── Москва, 1941: Спасская башня и стена, вал с ежами, овраг, лесополосы ────────────────
+
+/** Стена с зубцами «ласточкин хвост» и арочными печурами: контур фасада, выдавленный на толщину. */
 function kremlinWallShape(length: number, height: number) {
   const merlon = 0.1;
   const gap = 0.06;
@@ -519,20 +698,13 @@ function kremlinWallShape(length: number, height: number) {
   }
   s.lineTo(-length / 2, height);
   s.closePath();
-  // Ниши-«печуры» вдоль стены
   for (let x = -length / 2 + 0.2; x < length / 2 - 0.2; x += 0.34) {
-    const p = new Path();
-    p.moveTo(x, 0.08);
-    p.lineTo(x + 0.1, 0.08);
-    p.lineTo(x + 0.1, 0.22);
-    p.absarc(x + 0.05, 0.22, 0.05, 0, Math.PI, false);
-    p.closePath();
-    s.holes.push(p);
+    s.holes.push(archPath(x, 0.08, 0.1, 0.19));
   }
   return s;
 }
 
-/** Нижний четверик башни с проездной аркой (сквозной). */
+/** Нижний четверик башни с арочным проездом (сквозным). */
 function gateShape() {
   const s = polygon([
     [-0.22, 0],
@@ -540,27 +712,21 @@ function gateShape() {
     [0.22, 0.8],
     [-0.22, 0.8],
   ]);
-  const arch = new Path();
-  arch.moveTo(-0.07, 0.005);
-  arch.lineTo(0.07, 0.005);
-  arch.lineTo(0.07, 0.2);
-  arch.absarc(0, 0.2, 0.07, 0, Math.PI, false);
-  arch.closePath();
-  s.holes.push(arch);
+  s.holes.push(archPath(-0.07, 0.005, 0.14, 0.27));
   return s;
 }
 
-/** Ярусная Спасская башня: четверик с аркой, белокаменные ярусы, часы, шатёр (высота ≈ 2,4). */
+/** Ярусная Спасская башня: четверик с аркой, белокаменные пояса, часы с золочёными стрелками, шатёр. */
 function SpasskayaTower({ at, scale }: { at: Vec3; scale: number }) {
-  const { m } = useKit();
+  const { m, g } = useKit();
   const face = 0.161;
-  const faces: { p: Vec3; r: Vec3; ring: Vec3 }[] = [
-    { p: [0, 0, face], r: [Math.PI / 2, 0, 0], ring: [0, 0, 0] },
-    { p: [0, 0, -face], r: [Math.PI / 2, 0, 0], ring: [0, 0, 0] },
-    { p: [face, 0, 0], r: [0, 0, Math.PI / 2], ring: [0, Math.PI / 2, 0] },
-    { p: [-face, 0, 0], r: [0, 0, Math.PI / 2], ring: [0, Math.PI / 2, 0] },
+  const faces: { p: Vec3; r: Vec3; ring: Vec3; yaw: number }[] = [
+    { p: [0, 0, face], r: [Math.PI / 2, 0, 0], ring: [0, 0, 0], yaw: 0 },
+    { p: [0, 0, -face], r: [Math.PI / 2, 0, 0], ring: [0, 0, 0], yaw: Math.PI },
+    { p: [face, 0, 0], r: [0, 0, Math.PI / 2], ring: [0, Math.PI / 2, 0], yaw: Math.PI / 2 },
+    { p: [-face, 0, 0], r: [0, 0, Math.PI / 2], ring: [0, Math.PI / 2, 0], yaw: -Math.PI / 2 },
   ];
-  // Белокаменные арочки-кокошники яруса над четвериком
+  // Белокаменные арочки-кокошники и пояски
   const arcade = useMemo(
     () =>
       [-1, 1].flatMap((side) =>
@@ -571,13 +737,17 @@ function SpasskayaTower({ at, scale }: { at: Vec3; scale: number }) {
       ),
     [],
   );
-  const { g } = useKit();
+  const belts = useMemo(
+    () => [0.28, 0.55].map((y): Xform => ({ p: [0, y, 0], s: [0.452, 0.018, 0.452] })),
+    [],
+  );
   return (
     <group position={at} scale={scale}>
       {/* extrude идёт от z = 0 к z = 0,44: сдвиг к центру */}
       <mesh {...S} material={m.stone} position-z={-0.22}>
         <extrudeGeometry args={[gateShape(), { depth: 0.44, bevelEnabled: false }]} />
       </mesh>
+      <Instances geometry={g.box} material={m.ivory} items={belts} />
       <mesh {...S} material={m.ivory} position-y={0.82}>
         <boxGeometry args={[0.48, 0.04, 0.48]} />
       </mesh>
@@ -595,27 +765,31 @@ function SpasskayaTower({ at, scale }: { at: Vec3; scale: number }) {
       <mesh {...S} material={m.ivory} position-y={1.15}>
         <boxGeometry args={[0.38, 0.03, 0.38]} />
       </mesh>
-      {/* Часовой ярус: циферблаты на четыре стороны */}
+      {/* Часовой ярус: циферблаты на четыре стороны, золочёные стрелки */}
       <group position-y={1.31}>
         <mesh {...S} material={m.stone}>
           <boxGeometry args={[0.32, 0.3, 0.32]} />
         </mesh>
         {faces.map((f, i) => (
-          <group key={i} position={f.p}>
-            <mesh material={m.ivory} rotation={f.r}>
-              <cylinderGeometry args={[0.1, 0.1, 0.012, 32]} />
-            </mesh>
-            <mesh material={m.bronze} rotation={f.ring}>
-              <torusGeometry args={[0.1, 0.008, 6, 32]} />
-            </mesh>
+          <group key={i}>
+            <group position={f.p}>
+              <mesh material={m.ivory} rotation={f.r}>
+                <cylinderGeometry args={[0.1, 0.1, 0.012, 32]} />
+              </mesh>
+              <mesh material={m.gold} rotation={f.ring}>
+                <torusGeometry args={[0.1, 0.008, 6, 32]} />
+              </mesh>
+            </group>
+            <group rotation-y={f.yaw}>
+              <mesh material={m.gold} position={[0, 0.025, face + 0.009]}>
+                <boxGeometry args={[0.008, 0.06, 0.004]} />
+              </mesh>
+              <mesh material={m.gold} position={[0.018, 0, face + 0.009]} rotation-z={-0.9}>
+                <boxGeometry args={[0.007, 0.045, 0.004]} />
+              </mesh>
+            </group>
           </group>
         ))}
-        <mesh material={m.hole} position={[0, 0.025, 0.169]}>
-          <boxGeometry args={[0.008, 0.06, 0.004]} />
-        </mesh>
-        <mesh material={m.hole} position={[0.02, 0, 0.169]} rotation-z={-0.6}>
-          <boxGeometry args={[0.006, 0.05, 0.004]} />
-        </mesh>
       </group>
       <mesh {...S} material={m.ivory} position-y={1.48}>
         <cylinderGeometry args={[0.2, 0.2, 0.04, 8]} />
@@ -640,7 +814,7 @@ function SpasskayaTower({ at, scale }: { at: Vec3; scale: number }) {
       <mesh {...S} material={m.bronze} position-y={1.99}>
         <coneGeometry args={[0.17, 0.55, 8]} />
       </mesh>
-      <mesh material={m.bronze} position-y={2.32}>
+      <mesh material={m.gold} position-y={2.32}>
         <cylinderGeometry args={[0.008, 0.012, 0.16, 6]} />
       </mesh>
     </group>
@@ -664,23 +838,32 @@ function CornerTower({ at, height, scale }: { at: Vec3; height: number; scale: n
   );
 }
 
-// Ежи на бруствере: башня ≈ 3,5, ёж ≈ 0,5 — в 7 раз ниже (бриф: в 6–8 раз)
-const MOSCOW_HEDGEHOGS: [number, number, number][] = [
-  [-3.2, 2.3, 0.3],
-  [-2.1, 2.9, 1.1],
-  [-1.1, 2.2, 2],
-  [0.1, 3.0, 0.7],
-  [1.2, 2.35, 1.6],
-  [2.3, 2.95, 0.2],
-  [3.3, 2.25, 1.3],
-];
+// Ежи на валу: башня ≈ 3,5, ёж ≈ 0,5 — в 7 раз ниже (бриф: в 6–8 раз)
+const MOSCOW_HEDGEHOGS: [Vec3, number, number][] = (
+  [
+    [-3.2, 2.3, 0.3],
+    [-2.1, 2.9, 1.1],
+    [-1.1, 2.2, 2],
+    [0.1, 3.0, 0.7],
+    [1.2, 2.35, 1.6],
+    [2.3, 2.95, 0.2],
+    [3.3, 2.25, 1.3],
+  ] as const
+).map(([x, z, yaw]): [Vec3, number, number] => [[x, moscowGround(x, z) - 0.02, z], yaw, 1.4]);
+
+const MOSCOW_FIRS = MOSCOW_TREES.map(([x, z], k): [number, number, number, number] => [
+  x,
+  moscowGround(x, z) - 0.02,
+  z,
+  0.7 + rand(k) * 0.45,
+]);
 
 export function MoscowStage() {
   const { m } = useKit();
   const wallZ = -0.9;
   return (
     <group>
-      <Ground height={moscowGround} size={SIZE_16x13} segments={SEG_MID} material={m.snow} />
+      <Ground height={moscowGround} size={SIZE_16x13} segments={SEG_FINE} cover={COVER.moscow} />
       <mesh {...S} material={m.stone} position={[0, -0.05, wallZ]} scale={2.2}>
         <extrudeGeometry
           args={[kremlinWallShape(4.4, 0.42), { depth: 0.14, bevelEnabled: false }]}
@@ -688,39 +871,78 @@ export function MoscowStage() {
       </mesh>
       <CornerTower at={[-4.9, -0.05, wallZ + 0.15]} height={0.6} scale={2.2} />
       <CornerTower at={[4.9, -0.05, wallZ + 0.15]} height={0.52} scale={2.2} />
-      <group position={[0.7, -0.05, wallZ + 0.15]}>
-        <SpasskayaTower at={[0, 0, -0.32]} scale={1.45} />
-      </group>
-      {MOSCOW_HEDGEHOGS.map(([x, z, yaw]) => (
-        <Hedgehog key={x} at={[x, moscowGround(x, z) - 0.02, z]} yaw={yaw} scale={1.4} />
-      ))}
+      <SpasskayaTower at={[0.7, -0.05, wallZ - 0.17]} scale={1.45} />
+      <Hedgehogs list={MOSCOW_HEDGEHOGS} />
+      <Firs list={MOSCOW_FIRS} />
     </group>
   );
 }
 
-// ── Мидуэй, 1942: авианосцы и эскорт на открытой воде, трассы эскадрилий ───────────────
+// ── Мидуэй, 1942: авианосцы, эскорт, атолл с лагуной и полосой, трассы звеньев ─────────
 
-/** Авианосец (длина ≈ 1,56 при scale 1): корпус, полётная палуба с разметкой, остров. */
+/** Самолёт-силуэт вдоль +x: фюзеляж, кок и винт, крыло, стабилизатор, киль. */
+function Aircraft({
+  at,
+  yaw = 0,
+  pitch = 0,
+  scale = 1,
+}: {
+  at: Vec3;
+  yaw?: number;
+  pitch?: number;
+  scale?: number;
+}) {
+  const { m, g } = useKit();
+  return (
+    <group position={at} rotation={[0, yaw, pitch]} scale={scale}>
+      <mesh geometry={g.fuselage} material={m.bronze} />
+      <mesh geometry={g.spinner} material={m.patina} position-x={0.165} />
+      <mesh geometry={g.blade} material={m.deep} position-x={0.152} />
+      <mesh geometry={g.blade} material={m.deep} position-x={0.152} rotation-x={Math.PI / 2} />
+      <mesh geometry={g.wing} material={m.bronze} position-x={0.04} />
+      <mesh geometry={g.tailplane} material={m.bronze} position-x={-0.13} />
+      <mesh geometry={g.tailFin} material={m.bronze} position={[-0.13, 0.025, 0]} />
+    </group>
+  );
+}
+
+/** Авианосец (длина ≈ 1,56 при scale 1): корпус со спонсонами, палуба с катапультами и разметкой, остров с радаром. */
 function Carrier({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
-  const { m } = useKit();
-  const hull = polygon([
-    [-0.75, -0.09],
-    [0.4, -0.1],
-    [0.62, -0.06],
-    [0.78, 0],
-    [0.62, 0.06],
-    [0.4, 0.1],
-    [-0.75, 0.09],
-  ]);
+  const { m, g } = useKit();
+  const hull = useMemo(
+    () =>
+      polygon([
+        [-0.75, -0.09],
+        [0.4, -0.1],
+        [0.62, -0.06],
+        [0.78, 0],
+        [0.62, 0.06],
+        [0.4, 0.1],
+        [-0.75, 0.09],
+      ]),
+    [],
+  );
+  const sponsons = useMemo(
+    () =>
+      [-1, 1].flatMap((side) =>
+        [-0.55, -0.25, 0.1, 0.4].map((x): Xform => ({
+          p: [x, 0.09, side * 0.145],
+          s: [0.09, 0.025, 0.04],
+        })),
+      ),
+    [],
+  );
+  const parked = [-0.62, -0.5, -0.38].flatMap((x) => [-0.07, 0.07].map((z): Vec3 => [x, 0.14, z]));
   return (
     <group position={[at[0], WATER_Y, at[2]]} rotation-y={yaw} scale={scale}>
       <mesh {...S} material={m.patina} rotation-x={-Math.PI / 2} position-y={-0.04}>
         <extrudeGeometry args={[hull, { depth: 0.14, bevelEnabled: false }]} />
       </mesh>
+      <Instances geometry={g.box} material={m.patina} items={sponsons} />
       <mesh {...S} material={m.deep} position={[0, 0.115, 0]}>
         <boxGeometry args={[1.56, 0.02, 0.27]} />
       </mesh>
-      {/* Разметка: осевая и поперечные полосы, площадки подъёмников */}
+      {/* Разметка: осевая и поперечные полосы, площадки подъёмников, две катапульты у носа */}
       <mesh material={m.ivory} position={[0, 0.126, 0]}>
         <boxGeometry args={[1.4, 0.002, 0.006]} />
       </mesh>
@@ -734,7 +956,12 @@ function Carrier({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
           <boxGeometry args={[0.1, 0.002, 0.1]} />
         </mesh>
       ))}
-      {/* Остров: надстройка, труба, мачта */}
+      {[-0.05, 0.05].map((z) => (
+        <mesh key={z} material={m.gold} position={[0.6, 0.127, z]}>
+          <boxGeometry args={[0.26, 0.003, 0.008]} />
+        </mesh>
+      ))}
+      {/* Остров: надстройка, дымовая труба, мачта с радаром */}
       <group position={[0.12, 0.125, -0.115]}>
         <mesh {...S} material={m.bronze} position-y={0.07}>
           <boxGeometry args={[0.18, 0.14, 0.05]} />
@@ -748,22 +975,36 @@ function Carrier({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
         <mesh material={m.bronze} position={[0.04, 0.29, 0]}>
           <cylinderGeometry args={[0.004, 0.006, 0.18, 6]} />
         </mesh>
+        <mesh material={m.patina} position={[0.04, 0.34, 0]}>
+          <boxGeometry args={[0.012, 0.045, 0.07]} />
+        </mesh>
       </group>
+      {parked.map((p, k) => (
+        <Aircraft key={k} at={p} scale={0.28} />
+      ))}
       <Wake at={[-0.75, 0, 0]} length={1.4} />
     </group>
   );
 }
 
-/** Эсминец эскорта (длина ≈ 0,8 при scale 1): узкий корпус, надстройка, две трубы, башни. */
+/** Эсминец эскорта (длина ≈ 0,8 при scale 1): узкий корпус, надстройка, две трубы, орудийные башни. */
 function Destroyer({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
   const { m } = useKit();
-  const hull = polygon([
-    [-0.38, -0.035],
-    [0.2, -0.04],
-    [0.42, 0],
-    [0.2, 0.04],
-    [-0.38, 0.035],
-  ]);
+  const hull = useMemo(
+    () =>
+      polygon([
+        [-0.38, -0.035],
+        [0.2, -0.04],
+        [0.42, 0],
+        [0.2, 0.04],
+        [-0.38, 0.035],
+      ]),
+    [],
+  );
+  const turrets: [x: number, yaw: number][] = [
+    [0.28, 0],
+    [-0.26, Math.PI],
+  ];
   return (
     <group position={[at[0], WATER_Y, at[2]]} rotation-y={yaw} scale={scale}>
       <mesh {...S} material={m.patina} rotation-x={-Math.PI / 2} position-y={-0.02}>
@@ -772,59 +1013,49 @@ function Destroyer({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number })
       <mesh {...S} material={m.bronze} position={[0.08, 0.07, 0]}>
         <boxGeometry args={[0.16, 0.05, 0.05]} />
       </mesh>
+      <mesh material={m.bronze} position={[0.1, 0.13, 0]}>
+        <cylinderGeometry args={[0.003, 0.004, 0.09, 5]} />
+      </mesh>
       {[-0.04, -0.12].map((x) => (
         <mesh key={x} {...S} material={m.deep} position={[x, 0.08, 0]}>
           <cylinderGeometry args={[0.013, 0.015, 0.07, 10]} />
         </mesh>
       ))}
-      {[0.28, -0.26].map((x) => (
-        <mesh key={x} {...S} material={m.bronze} position={[x, 0.055, 0]}>
-          <boxGeometry args={[0.04, 0.02, 0.035]} />
-        </mesh>
+      {/* Орудийные башни: носовая и кормовая, со стволами */}
+      {turrets.map(([x, ry]) => (
+        <group key={x} position={[x, 0.055, 0]} rotation-y={ry}>
+          <mesh {...S} material={m.bronze}>
+            <cylinderGeometry args={[0.022, 0.026, 0.022, 10]} />
+          </mesh>
+          <mesh material={m.bronze} position={[0.035, 0.004, 0]} rotation-z={-Math.PI / 2}>
+            <cylinderGeometry args={[0.003, 0.003, 0.05, 5]} />
+          </mesh>
+        </group>
       ))}
       <Wake at={[-0.38, 0, 0]} length={0.8} width={0.5} />
     </group>
   );
 }
 
-/** Палубный самолёт-силуэт. */
-function Aircraft({ at, dir }: { at: Vec3; dir: Vec3 }) {
-  const { m, g } = useKit();
-  const ref = useRef<Object3D>(null);
-  useLayoutEffect(() => {
-    ref.current?.lookAt(new Vector3(at[0] + dir[0], at[1] + dir[1], at[2] + dir[2]));
-  }, [at, dir]);
-  return (
-    <group position={at} ref={ref}>
-      {/* Модель смотрит вдоль +x, lookAt — вдоль +z */}
-      <group rotation-y={-Math.PI / 2} scale={0.8}>
-        <mesh geometry={g.fuselage} material={m.bronze} />
-        <mesh geometry={g.wing} material={m.bronze} position-x={0.04} />
-        <mesh geometry={g.tailplane} material={m.bronze} position-x={-0.13} />
-      </group>
-    </group>
-  );
-}
-
-// Трассы звеньев: тонкие световые линии в небе, у головы трассы — силуэт самолёта
+// Трассы звеньев: тонкие световые линии в небе, у головы трассы — самолёт
 const FLIGHTS: Vec3[][] = [
   [
-    [-7, 3.7, -5],
-    [-3, 3.1, -2.5],
-    [0.5, 2.6, -0.4],
-    [2.6, 2.2, 1.4],
+    [-7, 2.4, -5],
+    [-3, 1.8, -2.5],
+    [0.5, 1.3, -0.4],
+    [2.6, 0.9, 1.4],
   ],
   [
-    [-7.5, 4.1, -3.6],
-    [-3.6, 3.5, -1.4],
-    [-0.2, 3.0, 0.5],
-    [1.8, 2.6, 2.2],
+    [-7.5, 2.8, -3.6],
+    [-3.6, 2.2, -1.4],
+    [-0.2, 1.7, 0.5],
+    [1.8, 1.3, 2.2],
   ],
   [
-    [-6, 4.5, -6.2],
-    [-2.2, 4.0, -3.4],
-    [1.2, 3.5, -1.3],
-    [3.6, 3.1, 0.3],
+    [-6, 3.2, -6.2],
+    [-2.2, 2.7, -3.4],
+    [1.2, 2.2, -1.3],
+    [3.6, 1.8, 0.3],
   ],
 ];
 
@@ -833,26 +1064,56 @@ function Flight({ points }: { points: Vec3[] }) {
   const curve = useMemo(() => new CatmullRomCurve3(points.map((p) => new Vector3(...p))), [points]);
   const head = points[points.length - 1] as Vec3;
   const prev = points[points.length - 2] as Vec3;
-  const dir: Vec3 = [head[0] - prev[0], head[1] - prev[1], head[2] - prev[2]];
+  const dx = head[0] - prev[0];
+  const dz = head[2] - prev[2];
   return (
     <>
       <mesh material={m.trail}>
         <tubeGeometry args={[curve, 96, 0.008, 5, false]} />
       </mesh>
-      <Aircraft at={head} dir={dir} />
+      <Aircraft
+        at={head}
+        yaw={Math.atan2(-dz, dx)}
+        pitch={Math.atan2(head[1] - prev[1], Math.hypot(dx, dz))}
+        scale={0.9}
+      />
     </>
   );
 }
 
 export function MidwayStage() {
+  const { m } = useKit();
+  // Полоса — на восточном острове атолла
+  const sx = ATOLL.x + 0.75;
+  const sz = ATOLL.z + 0.7;
   return (
     <group>
-      <Water size={44} />
+      <Ground height={midwayGround} size={SIZE_18x15} segments={SEG_FINE} cover={COVER.midway} />
+      <Water size={SEA_44} />
+      {/* Лагуна: бирюзово-синяя мель внутри рифа */}
+      <mesh
+        material={m.lagoon}
+        position={[ATOLL.x, WATER_Y + 0.003, ATOLL.z]}
+        rotation-x={-Math.PI / 2}
+        scale={[1.15, 0.85, 1]}
+      >
+        <circleGeometry args={[ATOLL.reef - 0.12, 48]} />
+      </mesh>
+      <group position={[sx, midwayGround(sx, sz) + 0.006, sz]} rotation-y={0.35}>
+        <mesh receiveShadow material={m.deep}>
+          <boxGeometry args={[0.85, 0.012, 0.09]} />
+        </mesh>
+        {Array.from({ length: 7 }, (_, k) => -0.33 + k * 0.11).map((x) => (
+          <mesh key={x} material={m.ivory} position={[x, 0.007, 0]}>
+            <boxGeometry args={[0.05, 0.002, 0.006]} />
+          </mesh>
+        ))}
+      </group>
       <Carrier at={[-1.4, 0, 0.8]} yaw={0.32} scale={2.2} />
-      <Carrier at={[2.6, 0, -2]} yaw={0.22} scale={2.2} />
+      <Carrier at={[2.4, 0, -1.2]} yaw={0.22} scale={2.2} />
       <Destroyer at={[1.2, 0, 2.4]} yaw={0.3} scale={1.4} />
-      <Destroyer at={[-3.8, 0, -1.6]} yaw={0.36} scale={1.4} />
-      <Destroyer at={[4.6, 0, 0.6]} yaw={0.18} scale={1.4} />
+      <Destroyer at={[-3.8, 0, -1.4]} yaw={0.36} scale={1.4} />
+      <Destroyer at={[4.6, 0, 1.2]} yaw={0.18} scale={1.4} />
       {FLIGHTS.map((f, k) => (
         <Flight key={k} points={f} />
       ))}
@@ -860,18 +1121,21 @@ export function MidwayStage() {
   );
 }
 
-// ── Сталинград, 1942–1943: высокий берег Волги, руины мельницы и цеха, стрелы охвата ────
+// ── Сталинград, 1942–1943: террасы берега, руины мельницы и цеха, краны, стрелы охвата ──
 
 interface Facade {
   shape: Shape;
-  windows: [x: number, y: number][];
+  windows: { x: number; y: number; arch: boolean }[];
 }
 
 const WIN_W = 0.075;
 const WIN_H = 0.12;
 
-/** Фасад с обрушенным верхом (top — ломаная справа налево) и рядами проёмов ниже линии обрушения. */
-function facade(width: number, top: Pt[], rows: number, cols: number, floor = 0.3): Facade {
+/**
+ * Фасад с обрушенным верхом (top — ломаная справа налево) и рядами проёмов ниже линии
+ * обрушения; ряд archRow — арочные проёмы.
+ */
+function facade(width: number, top: Pt[], rows: number, cols: number, archRow = -1): Facade {
   const s = new Shape();
   s.moveTo(0, 0);
   s.lineTo(width, 0);
@@ -889,32 +1153,49 @@ function facade(width: number, top: Pt[], rows: number, cols: number, floor = 0.
     });
     return h;
   };
-  const windows: [number, number][] = [];
+  const windows: Facade['windows'] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const x = ((c + 0.5) * width) / cols - WIN_W / 2;
-      const y = r * floor + 0.1;
+      const y = r * 0.3 + 0.1;
       if (y + WIN_H + 0.04 > minTop(x, x + WIN_W)) continue;
-      s.holes.push(rectPath(x, y, WIN_W, WIN_H));
-      windows.push([x, y]);
+      const arch = r === archRow;
+      s.holes.push(arch ? archPath(x, y, WIN_W, WIN_H + 0.02) : rectPath(x, y, WIN_W, WIN_H));
+      windows.push({ x, y, arch });
     }
   }
   return { shape: s, windows };
 }
 
-/** Переплёты окна: стойка и две перекладины (в координатах фасада, z — толщина). */
-function mullions(windows: [number, number][], z: number, skip: number): Xform[] {
+/** Переплёты окна: стойка и перекладина (у арочных — только стойка). */
+function mullions(windows: Facade['windows'], z: number, skip: number): Xform[] {
   return windows
     .filter((_, k) => rand(k + skip) > 0.35) // часть рам выбита
-    .flatMap(([x, y]): Xform[] => [
-      { p: [x + WIN_W / 2, y + WIN_H / 2, z], s: [0.006, WIN_H, 0.008] },
-      { p: [x + WIN_W / 2, y + WIN_H * 0.62, z], s: [WIN_W, 0.006, 0.008] },
-    ]);
+    .flatMap(({ x, y, arch }): Xform[] => {
+      const post: Xform = { p: [x + WIN_W / 2, y + WIN_H / 2, z], s: [0.006, WIN_H, 0.008] };
+      const bar: Xform = { p: [x + WIN_W / 2, y + WIN_H * 0.62, z], s: [WIN_W, 0.006, 0.008] };
+      return arch ? [post] : [post, bar];
+    });
 }
 
 const WALL = 0.05;
 
-/** Мельница (по образу мельницы Гергардта): кирпичные фасады, перекрытия, обрушенный угол. */
+/** Груда обломков у фундамента: плиты и кирпичи (в координатах здания). */
+function rubble(cx: number, cz: number, n: number, seed: number, spread = 0.5): Xform[] {
+  return Array.from({ length: n }, (_, k) => {
+    const a = rand(k * 3 + seed) * Math.PI * 2;
+    const d = rand(k * 3 + 1 + seed) * spread;
+    const sz = 0.02 + rand(k * 3 + 2 + seed) * 0.06;
+    const pile = (1 - d / spread) * 0.08;
+    return {
+      p: [cx + Math.cos(a) * d, sz / 2 + pile * rand(k + seed + 5), cz + Math.sin(a) * d * 0.7],
+      r: [rand(k + 7 + seed) * 2, rand(k + 9 + seed) * 3, rand(k + 11 + seed)],
+      s: [sz * 1.6, sz * 0.7, sz],
+    };
+  });
+}
+
+/** Мельница (по образу мельницы Гергардта): кирпичные фасады, арочные окна, перекрытия, балки. */
 function Mill({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
   const { m, g } = useKit();
   const W = 1.2;
@@ -932,6 +1213,7 @@ function Mill({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
       ],
       3,
       8,
+      0,
     );
     const back = facade(
       W,
@@ -942,6 +1224,7 @@ function Mill({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
       ],
       3,
       8,
+      0,
     );
     const gable = facade(
       D,
@@ -956,6 +1239,7 @@ function Mill({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
       ],
       3,
       4,
+      0,
     );
     const broken = facade(
       D,
@@ -968,6 +1252,7 @@ function Mill({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
       ],
       3,
       4,
+      0,
     );
     const frames = [
       ...mullions(front.windows, WALL / 2, 1).map((x): Xform => ({
@@ -979,18 +1264,18 @@ function Mill({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
         p: [x.p[0] - W / 2, x.p[1], x.p[2] - D / 2 + WALL],
       })),
     ];
-    // Обломки у обрушенного угла: мелкие плиты и кирпичи
-    const debris: Xform[] = Array.from({ length: 46 }, (_, k) => {
-      const a = rand(k * 3) * Math.PI;
-      const d = 0.1 + rand(k * 3 + 1) * 0.5;
-      const sz = 0.02 + rand(k * 3 + 2) * 0.06;
-      return {
-        p: [W / 2 + Math.cos(a) * d * 0.6, sz / 2, Math.sin(a) * d - 0.1],
-        r: [rand(k + 7) * 2, rand(k + 9) * 3, rand(k + 11)],
-        s: [sz * 1.6, sz * 0.7, sz],
-      };
-    });
-    return { front, back, gable, broken, frames, debris };
+    // Выступающие балки из обрушенных перекрытий
+    const beams: Xform[] = [
+      { p: [0.5, 0.6, 0.1], r: [0, 0, -0.25], s: [0.32, 0.018, 0.018] },
+      { p: [0.48, 0.6, -0.12], r: [0, 0.1, -0.4], s: [0.3, 0.018, 0.018] },
+      { p: [0.62, 0.3, 0.2], r: [0, -0.2, 0.15], s: [0.28, 0.018, 0.018] },
+      { p: [0.18, 0.6, 0.22], r: [0, 0, -0.1], s: [0.22, 0.016, 0.016] },
+    ];
+    const debris = [
+      ...rubble(W / 2 + 0.1, 0, 60, 3),
+      ...rubble(-W / 2 - 0.05, D / 2 + 0.05, 24, 77, 0.3),
+    ];
+    return { front, back, gable, broken, frames, beams, debris };
   }, []);
   const opts = { depth: WALL, bevelEnabled: false };
   return (
@@ -1023,6 +1308,7 @@ function Mill({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
       <mesh {...S} material={m.concrete} position={[0.32, 0.47, 0]} rotation-z={-0.45}>
         <boxGeometry args={[0.36, 0.03, D - 0.14]} />
       </mesh>
+      <Instances geometry={g.box} material={m.patina} items={parts.beams} />
       <Instances geometry={g.box} material={m.concrete} items={parts.debris} />
     </group>
   );
@@ -1041,56 +1327,66 @@ function trussShape(span: number, rise: number) {
     const x1 = x0 + span / panels;
     const yAt = (x: number) => rise * (1 - Math.abs(x) / (span / 2));
     const inset = 0.012;
-    // Треугольные проёмы между стойками и раскосами
     const p = new Path();
-    const a: Pt = [x0 + inset * 2, inset];
-    const b: Pt = [x1 - inset * 2, inset];
     const top = k < panels / 2 ? x1 - inset * 2 : x0 + inset * 2;
-    const c: Pt = [top, Math.max(inset * 2, yAt(top) - inset * 2.5)];
-    p.moveTo(...a);
-    p.lineTo(...b);
-    p.lineTo(...c);
+    p.moveTo(x0 + inset * 2, inset);
+    p.lineTo(x1 - inset * 2, inset);
+    p.lineTo(top, Math.max(inset * 2, yAt(top) - inset * 2.5));
     p.closePath();
     s.holes.push(p);
   }
   return s;
 }
 
-/** Корпус цеха: продольные стены с окнами, ряд ферм, кровля уцелела лишь на части пролёта. */
+/** Корпус цеха: продольные стены с арочными окнами, ряд ферм, кровля уцелела лишь на части пролёта. */
 function Workshop({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
-  const { m } = useKit();
+  const { m, g } = useKit();
   const L = 2.2;
   const B = 0.8;
   const H = 0.42;
-  const parts = useMemo(
-    () => ({
-      left: facade(
-        L,
-        [
-          [L, 0.22],
-          [1.7, 0.3],
-          [1.5, H],
-          [0, H],
-        ],
-        1,
-        11,
-      ),
-      right: facade(
-        L,
-        [
-          [L, H],
-          [0.9, H],
-          [0.75, 0.28],
-          [0.5, 0.34],
-          [0, H],
-        ],
-        1,
-        11,
-      ),
+  const parts = useMemo(() => {
+    const left = facade(
+      L,
+      [
+        [L, 0.22],
+        [1.7, 0.3],
+        [1.5, H],
+        [0, H],
+      ],
+      1,
+      11,
+      0,
+    );
+    const right = facade(
+      L,
+      [
+        [L, H],
+        [0.9, H],
+        [0.75, 0.28],
+        [0.5, 0.34],
+        [0, H],
+      ],
+      1,
+      11,
+      0,
+    );
+    return {
+      left,
+      right,
       truss: trussShape(B, 0.22),
-    }),
-    [],
-  );
+      frames: [
+        ...mullions(left.windows, WALL * 0.4, 9).map((x): Xform => ({
+          ...x,
+          p: [x.p[0] - L / 2, x.p[1], x.p[2] + B / 2],
+        })),
+        ...mullions(right.windows, WALL * 0.4, 31).map((x): Xform => ({
+          ...x,
+          p: [x.p[0] - L / 2, x.p[1], x.p[2] - B / 2],
+        })),
+      ],
+      debris: rubble(0.5, 0.05, 40, 101, 0.45),
+    };
+  }, []);
   const opts = { depth: WALL * 0.8, bevelEnabled: false };
   const trusses = [0.15, 0.45, 0.75, 1.05, 1.35];
   return (
@@ -1101,6 +1397,7 @@ function Workshop({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) 
       <mesh {...S} material={m.stone} position={[-L / 2, 0, -B / 2]}>
         <extrudeGeometry args={[parts.right.shape, opts]} />
       </mesh>
+      <Instances geometry={g.box} material={m.patina} items={parts.frames} shadows={false} />
       {trusses.map((x) => (
         <mesh
           key={x}
@@ -1112,7 +1409,6 @@ function Workshop({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) 
           <extrudeGeometry args={[parts.truss, { depth: 0.015, bevelEnabled: false }]} />
         </mesh>
       ))}
-      {/* Уцелевшие скаты кровли над первыми пролётами */}
       {[-1, 1].map((side) => (
         <mesh
           key={side}
@@ -1124,28 +1420,44 @@ function Workshop({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) 
           <boxGeometry args={[0.6, 0.015, 0.46]} />
         </mesh>
       ))}
-      {/* Рухнувший пролёт */}
       <mesh {...S} material={m.concrete} position={[0.45, 0.12, 0.05]} rotation={[0.3, 0, 0.35]}>
         <boxGeometry args={[0.5, 0.015, 0.4]} />
       </mesh>
+      <Instances geometry={g.box} material={m.concrete} items={parts.debris} />
     </group>
   );
 }
 
-/** Портальный кран на набережной. */
+/** Портальный кран: решётчатые ноги и стрела (стержни), кабина, противовес. */
 function PortalCrane({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
-  const { m } = useKit();
+  const { m, g } = useKit();
+  const lattice = useMemo(() => {
+    const out: Xform[] = [];
+    const t = 0.012;
+    // Ноги портала и связи
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1])
+        out.push(strut([sx * 0.1, 0, sz * 0.1], [sx * 0.08, 0.35, sz * 0.08], t));
+    for (const sz of [-1, 1])
+      out.push(strut([-0.1, 0, sz * 0.1], [0.08, 0.35, sz * 0.08], t * 0.7));
+    // Стрела: два пояса и раскосы
+    const root: Vec3 = [0.02, 0.72, 0];
+    const tip: Vec3 = [0.68, 0.98, 0];
+    const at3 = (u: number, z: number): Vec3 => [
+      root[0] + (tip[0] - root[0]) * u,
+      root[1] + (tip[1] - root[1]) * u,
+      z,
+    ];
+    for (const z of [-0.025, 0.025]) out.push(strut(at3(0, z), at3(1, z * 0.4), t));
+    for (let k = 0; k < 6; k++)
+      out.push(strut(at3(k / 6, -0.025), at3((k + 1) / 6, 0.025), t * 0.6));
+    return out;
+  }, []);
   return (
     <group position={at} rotation-y={yaw} scale={scale}>
-      {[-1, 1].flatMap((sx) =>
-        [-1, 1].map((sz) => (
-          <mesh key={`${sx}${sz}`} {...S} material={m.patina} position={[sx * 0.1, 0.17, sz * 0.1]}>
-            <boxGeometry args={[0.018, 0.34, 0.018]} />
-          </mesh>
-        )),
-      )}
+      <Instances geometry={g.box} material={m.patina} items={lattice} />
       <mesh {...S} material={m.patina} position-y={0.36}>
-        <boxGeometry args={[0.26, 0.035, 0.26]} />
+        <boxGeometry args={[0.24, 0.03, 0.24]} />
       </mesh>
       <mesh {...S} material={m.patina} position-y={0.52}>
         <boxGeometry args={[0.05, 0.28, 0.05]} />
@@ -1153,13 +1465,10 @@ function PortalCrane({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number 
       <mesh {...S} material={m.deep} position={[-0.02, 0.68, 0]}>
         <boxGeometry args={[0.13, 0.09, 0.09]} />
       </mesh>
-      <mesh {...S} material={m.patina} position={[0.33, 0.8, 0]} rotation-z={0.42}>
-        <boxGeometry args={[0.72, 0.018, 0.018]} />
+      <mesh {...S} material={m.concrete} position={[-0.2, 0.68, 0]}>
+        <boxGeometry args={[0.08, 0.07, 0.07]} />
       </mesh>
-      <mesh {...S} material={m.patina} position={[-0.16, 0.7, 0]}>
-        <boxGeometry args={[0.2, 0.02, 0.05]} />
-      </mesh>
-      <mesh material={m.patina} position={[0.65, 0.73, 0]}>
+      <mesh material={m.patina} position={[0.68, 0.83, 0]}>
         <cylinderGeometry args={[0.003, 0.003, 0.3, 4]} />
       </mesh>
     </group>
@@ -1192,45 +1501,62 @@ function pincerShape(from: Pt, via: Pt, to: Pt, width: number) {
   const nx = -(ty - by) / len;
   const ny = (tx - bx) / len;
   const head: Pt[] = [
-    [bx + nx * width * 1.5, by + ny * width * 1.5],
+    [bx + nx * width * 1.6, by + ny * width * 1.6],
     [tx, ty],
-    [bx - nx * width * 1.5, by - ny * width * 1.5],
+    [bx - nx * width * 1.6, by - ny * width * 1.6],
   ];
   return polygon([...left, ...head, ...right.reverse()]);
 }
 
+const ARROW_OPTS = {
+  depth: 0.04,
+  bevelEnabled: true,
+  bevelSize: 0.012,
+  bevelThickness: 0.01,
+  bevelSegments: 1,
+};
+
 export function StalingradStage() {
   const { m } = useKit();
   const bank = (x: number, z: number) => stalingradGround(x, z) - 0.02;
+  const crane = (x: number): Vec3 => {
+    const z = volgaZ(x) - 1.05;
+    return [x, bank(x, z), z];
+  };
   // Плоскость y = −z: после поворота −90° по X ось y контура смотрит в −z
   const arrows = useMemo(
     () => [
-      pincerShape([-6.2, -0.4], [-5.6, 3.8], [-0.5, 3.6], 0.2),
-      pincerShape([6.2, -0.4], [5.6, 3.8], [0.5, 3.6], 0.2),
+      pincerShape([-4.8, -0.3], [-4.6, 3.2], [-0.35, 2.8], 0.2),
+      pincerShape([4.8, -0.3], [4.6, 3.2], [0.35, 2.8], 0.2),
     ],
     [],
   );
   return (
     <group>
-      <Ground height={stalingradGround} size={SIZE_16x13} segments={SEG_MID} material={m.terrain} />
-      <Water />
+      <Ground
+        height={stalingradGround}
+        size={SIZE_16x13}
+        segments={SEG_FINE}
+        cover={COVER.stalingrad}
+      />
+      <Water size={SEA_30} />
       <Mill at={[-0.9, bank(-0.9, -0.2), -0.2]} yaw={0.12} scale={2} />
       <Workshop at={[2.4, bank(2.4, -1), -1]} yaw={-0.35} scale={1.5} />
-      <PortalCrane at={[-2.4, bank(-2.4, 1.5), 1.5]} yaw={-Math.PI / 2} scale={1.4} />
-      <PortalCrane at={[0.9, bank(0.9, 1.55), 1.55]} yaw={-Math.PI / 2 - 0.15} scale={1.4} />
-      {/* Две встречные стрелы охвата — условный знак, у самой земли */}
+      <PortalCrane at={crane(-2.4)} yaw={-Math.PI / 2} scale={1.5} />
+      <PortalCrane at={crane(0.9)} yaw={-Math.PI / 2 - 0.15} scale={1.5} />
+      {/* Две встречные стрелы охвата — условный знак над плато */}
       {arrows.map((shape, k) => (
-        <mesh key={k} material={m.tactical} rotation-x={-Math.PI / 2} position-y={0.7}>
-          <extrudeGeometry args={[shape, { depth: 0.025, bevelEnabled: false }]} />
+        <mesh key={k} material={m.tactical} rotation-x={-Math.PI / 2} position-y={1.05}>
+          <extrudeGeometry args={[shape, ARROW_OPTS]} />
         </mesh>
       ))}
     </group>
   );
 }
 
-// ── Курск, 1943: эшелонированные траншеи, капониры, танки на рубеже атаки ──────────────
+// ── Курск, 1943: лесостепь, эшелонированные траншеи с настилами, ров, капониры, танки ───
 
-/** Танк (длина ≈ 0,63 со стволом при scale 1): ленты, катки, корпус, башня, длинная пушка. */
+/** Танк (длина ≈ 0,63 со стволом при scale 1): ленты с катками, корпус, башня с командирской башенкой, пушка с дульным тормозом. */
 function Tank({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
   const { m, g } = useKit();
   return (
@@ -1250,35 +1576,40 @@ function Tank({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
       ))}
       <mesh {...S} geometry={g.tankHull} material={m.bronze} position-y={0.075} />
       <mesh {...S} geometry={g.turret} material={m.bronze} position={[-0.02, 0.18, 0]} />
-      <mesh {...S} geometry={g.hatch} material={m.patina} position={[-0.05, 0.215, 0.025]} />
+      <mesh {...S} geometry={g.cupola} material={m.patina} position={[-0.06, 0.225, -0.03]} />
+      <mesh {...S} geometry={g.hatch} material={m.patina} position={[-0.04, 0.215, 0.035]} />
       <mesh {...S} material={m.bronze} position={[0.075, 0.18, 0]}>
         <boxGeometry args={[0.04, 0.045, 0.06]} />
       </mesh>
       <mesh {...S} geometry={g.barrel} material={m.bronze} position={[0.25, 0.183, 0]} />
-      <mesh {...S} geometry={g.muzzle} material={m.bronze} position={[0.41, 0.183, 0]} />
+      <mesh {...S} geometry={g.brake} material={m.patina} position={[0.415, 0.183, 0]} />
     </group>
   );
 }
 
-/** Капонир: П-образный земляной вал, открытый к тылу. */
+/** Замаскированный капонир: П-образный земляной вал, открытый к тылу, накрытый сетью. */
 function Caponier({ at, yaw }: { at: Vec3; yaw: number }) {
   const { m } = useKit();
   return (
     <group position={at} rotation-y={yaw}>
-      <mesh {...S} material={m.terrain} position={[0.42, 0.06, 0]} rotation-z={0.5}>
+      <mesh {...S} material={m.earth} position={[0.42, 0.06, 0]} rotation-z={0.5}>
         <boxGeometry args={[0.24, 0.16, 0.62]} />
       </mesh>
       {[-1, 1].map((s) => (
         <mesh
           key={s}
           {...S}
-          material={m.terrain}
+          material={m.earth}
           position={[0.02, 0.05, s * 0.32]}
           rotation-x={s * 0.5}
         >
           <boxGeometry args={[0.78, 0.13, 0.2]} />
         </mesh>
       ))}
+      {/* Маскировочная сеть: полотно над передней половиной */}
+      <mesh {...S} material={m.net} position={[0.22, 0.2, 0]} rotation-z={-0.18}>
+        <boxGeometry args={[0.5, 0.008, 0.72]} />
+      </mesh>
     </group>
   );
 }
@@ -1295,13 +1626,54 @@ const KURSK_ATTACK: [number, number][] = [
   [-2.6, -4.4],
   [2.6, -4.4],
 ];
+// Перелески лесостепи: дальние куртины деревьев (x, z, число деревьев)
+const KURSK_GROVES: [number, number, number][] = [
+  [-5.6, -3.2, 14],
+  [5.4, -2.4, 12],
+  [-4.8, 1.2, 8],
+  [5.8, 2.2, 10],
+];
 
 export function KurskStage() {
-  const { m } = useKit();
+  const { m, g } = useKit();
   const y = (x: number, z: number) => kurskGround(x, z) - 0.01;
+  const details = useMemo(() => {
+    // Настилы: поперечные доски по дну траншей
+    const planks = KURSK_TRENCHES.flatMap((line) =>
+      line.slice(1).flatMap((b, k): Xform[] => {
+        const a = line[k] as Pt;
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const n = Math.floor(len / 0.09);
+        return Array.from({ length: n }, (_, i) => {
+          const u = (i + 0.5) / n;
+          const px = a[0] + (b[0] - a[0]) * u;
+          const pz = a[1] + (b[1] - a[1]) * u;
+          return {
+            p: [px, kurskGround(px, pz) + 0.006, pz],
+            r: [0, yaw, 0],
+            s: [0.025, 0.008, 0.07],
+          };
+        });
+      }),
+    );
+    const trees = KURSK_GROVES.flatMap(([cx, cz, n], gi) =>
+      Array.from({ length: n }, (_, k): Xform => {
+        const a = rand(gi * 50 + k) * Math.PI * 2;
+        const d = Math.sqrt(rand(gi * 50 + k + 17)) * 0.7;
+        const x = cx + Math.cos(a) * d;
+        const z = cz + Math.sin(a) * d * 0.7;
+        const sz = 0.22 + rand(gi * 50 + k + 33) * 0.16;
+        return { p: [x, kurskGround(x, z) + sz * 0.6, z], s: [sz, sz * 1.15, sz] };
+      }),
+    );
+    return { planks, trees };
+  }, []);
   return (
     <group>
-      <Ground height={kurskGround} size={SIZE_16x13} segments={SEG_KURSK} material={m.terrain} />
+      <Ground height={kurskGround} size={SIZE_16x13} segments={SEG_KURSK} cover={COVER.kursk} />
+      <Instances geometry={g.box} material={m.patina} items={details.planks} shadows={false} />
+      <Instances geometry={g.crown} material={m.crown} items={details.trees} />
       {KURSK_DUG_IN.map(([x, z]) => (
         <group key={x}>
           <Caponier at={[x, y(x, z), z]} yaw={Math.PI / 2} />
@@ -1320,22 +1692,33 @@ export function KurskStage() {
   );
 }
 
-// ── Нормандия, 1944: уступ над пляжем, казематы, заграждения, катера, аэростаты ─────────
+// ── Нормандия, 1944: пологий берег, ДОТы в склоне, ежи и тетраэдры, катера, аэростаты ──
 
-/** Каземат с узкой амбразурой, вписанный в кромку уступа (лицом к морю). */
+/** ДОТ, утопленный в склон: каземат с козырьком, скошенная амбразура, обсыпка и бруствер (лицом к морю). */
 function Bunker({ at, scale }: { at: Vec3; scale: number }) {
   const { m, g } = useKit();
   return (
-    <group position={at} rotation-y={-Math.PI / 2} scale={scale}>
-      <mesh {...S} geometry={g.bunker} material={m.concrete} />
-      <mesh material={m.hole} position={[0.176, 0.105, 0]}>
-        <boxGeometry args={[0.02, 0.018, 0.17]} />
+    <group position={at} scale={scale}>
+      {/* Обсыпка грунтом поверх и за казематом */}
+      <mesh {...S} material={m.earth} position={[0, 0.1, -0.1]} scale={[0.7, 0.32, 0.55]}>
+        <sphereGeometry args={[0.5, 16, 10]} />
+      </mesh>
+      <group rotation-y={-Math.PI / 2}>
+        <mesh {...S} geometry={g.bunker} material={m.concrete} />
+        {/* Скошенная амбразура: щель в лобовой стене под козырьком */}
+        <mesh material={m.hole} position={[0.18, 0.1, 0]} rotation-z={0.35}>
+          <boxGeometry args={[0.03, 0.022, 0.18]} />
+        </mesh>
+      </group>
+      {/* Бруствер перед амбразурой */}
+      <mesh {...S} material={m.earth} position={[0, 0.02, 0.3]} rotation-x={-0.4}>
+        <boxGeometry args={[0.42, 0.06, 0.1]} />
       </mesh>
     </group>
   );
 }
 
-/** Десантный катер LCVP: корпус, борта, рубка, откинутая аппарель. */
+/** Десантный катер LCVP: корпус, борта, рубка с бронещитками, аппарель, пенный след. */
 function Lcvp({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
   const { m } = useKit();
   return (
@@ -1348,21 +1731,28 @@ function Lcvp({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
           <boxGeometry args={[0.36, 0.05, 0.012]} />
         </mesh>
       ))}
-      <mesh {...S} material={m.bronze} position={[0.21, 0.03, 0]} rotation-z={-0.9}>
-        <boxGeometry args={[0.014, 0.11, 0.13]} />
+      {/* Аппарель в носу */}
+      <mesh {...S} material={m.bronze} position={[0.19, 0.06, 0]} rotation-z={-0.12}>
+        <boxGeometry args={[0.014, 0.1, 0.13]} />
       </mesh>
+      {/* Рубка рулевого и бронещитки */}
       <mesh {...S} material={m.bronze} position={[-0.15, 0.1, 0]}>
         <boxGeometry args={[0.06, 0.05, 0.12]} />
       </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} material={m.patina} position={[-0.13, 0.13, s * 0.035]}>
+          <boxGeometry args={[0.004, 0.03, 0.03]} />
+        </mesh>
+      ))}
       <mesh material={m.deep} position={[0, 0.052, 0]}>
         <boxGeometry args={[0.3, 0.004, 0.115]} />
       </mesh>
-      <Wake at={[-0.18, 0, 0]} length={0.6} />
+      <Wake at={[-0.18, 0, 0]} length={0.9} width={1.2} />
     </group>
   );
 }
 
-/** Аэростат заграждения высоко в дымке: полупрозрачный силуэт с тросом. */
+/** Аэростат заграждения высоко в дымке: полупрозрачный силуэт со стабилизаторами и тросом. */
 function Balloon({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
   const { m, g } = useKit();
   const h = at[1] - WATER_Y;
@@ -1370,7 +1760,12 @@ function Balloon({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
     <group position={at}>
       <group rotation-y={yaw} scale={scale}>
         <mesh geometry={g.balloon} material={m.haze} position-x={0.15} />
-        <mesh geometry={g.fin} material={m.haze} position={[-0.13, 0.055, 0]} />
+        <mesh
+          geometry={g.fin}
+          material={m.haze}
+          position={[-0.13, 0.055, 0]}
+          rotation-x={Math.PI / 2}
+        />
         <mesh geometry={g.fin} material={m.haze} position={[-0.13, -0.05, 0.045]} rotation-x={-1} />
         <mesh geometry={g.fin} material={m.haze} position={[-0.13, -0.05, -0.045]} rotation-x={1} />
       </group>
@@ -1381,58 +1776,86 @@ function Balloon({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
   );
 }
 
-const NORMANDY_HEDGEHOGS: [number, number, number][] = Array.from({ length: 14 }, (_, k) => [
-  -4.4 + k * 0.68 + (rand(k) - 0.5) * 0.3,
-  0.35 + rand(k + 20) * 0.9,
-  rand(k + 40) * 3,
-]);
+// Береговые ежи с зарядами — на отмели у уреза; тетраэдры — ближе к воде
+const NORMANDY_HEDGEHOGS: [Vec3, number, number][] = Array.from({ length: 16 }, (_, k) => {
+  const x = -5 + k * 0.66 + (rand(k) - 0.5) * 0.3;
+  const z = shoreZ(x) - 0.9 + rand(k + 20) * 0.7;
+  return [[x, normandyGround(x, z) - 0.01, z], rand(k + 40) * 3, 0.7];
+});
+
+/** Противодесантный тетраэдр: шесть балок между четырьмя вершинами. */
+function tetrahedron(cx: number, cz: number, size: number, yaw: number): Xform[] {
+  const y0 = normandyGround(cx, cz) - 0.01;
+  const [a, b, c] = [0, 1, 2].map((k): Vec3 => {
+    const t = yaw + (k * Math.PI * 2) / 3;
+    return [cx + Math.cos(t) * size * 0.58, y0, cz + Math.sin(t) * size * 0.58];
+  }) as [Vec3, Vec3, Vec3];
+  const apex: Vec3 = [cx, y0 + size * 0.82, cz];
+  return (
+    [
+      [a, b],
+      [b, c],
+      [c, a],
+      [a, apex],
+      [b, apex],
+      [c, apex],
+    ] as [Vec3, Vec3][]
+  ).map(([p, q]) => strut(p, q, 0.022));
+}
+
+const NORMANDY_TETRA: Xform[] = Array.from({ length: 10 }, (_, k) => {
+  const x = -4.6 + k * 1.02 + (rand(k + 60) - 0.5) * 0.3;
+  return tetrahedron(x, shoreZ(x) - 0.2 + rand(k + 70) * 0.3, 0.32, rand(k + 80) * 2);
+}).flat();
 
 export function NormandyStage() {
   const { m, g } = useKit();
+  // Широкая полоса прибоя: несколько рядов пены вдоль уреза
   const surf = useMemo(
     () =>
-      [1.15, 1.45, 1.85].flatMap((z, row) =>
-        Array.from({ length: 7 }, (_, k): Xform => {
-          const x = -6 + k * 2 + row * 0.6;
+      [0.06, 0.32, 0.62, 0.98].flatMap((dz, row) =>
+        Array.from({ length: 8 }, (_, k): Xform => {
+          const x = -6.4 + k * 1.8 + row * 0.5;
           return {
-            p: [x, WATER_Y + 0.006, z + 0.08 * Math.sin(x * 0.9 + row)],
+            p: [x, WATER_Y + 0.006, shoreZ(x) + dz + 0.06 * Math.sin(x * 0.9 + row)],
             r: [0, 0.05 * Math.sin(k + row), 0],
-            s: [1.6, 0.004, 0.035 - row * 0.008],
+            s: [1.7, 0.004, 0.05 - row * 0.009],
           };
         }),
       ),
     [],
   );
-  const edgeY = (x: number) => normandyGround(x, CLIFF_Z - 0.3);
+  // ДОТы в середине склона
+  const slopeZ = -0.55;
   return (
     <group>
       <Ground
         height={normandyGround}
         size={SIZE_16x14}
-        segments={SEG_NORMANDY}
-        material={m.terrain}
+        segments={SEG_FINE}
+        cover={COVER.normandy}
       />
-      <Water />
-      <Bunker at={[-1.7, edgeY(-1.7) - 0.42, CLIFF_Z - 0.3]} scale={2.2} />
-      <Bunker at={[1.9, edgeY(1.9) - 0.42, CLIFF_Z - 0.35]} scale={2.2} />
-      {NORMANDY_HEDGEHOGS.map(([x, z, yaw]) => (
-        <Hedgehog key={x} at={[x, normandyGround(x, z) - 0.01, z]} yaw={yaw} scale={0.7} />
-      ))}
+      <Water size={SEA_30} />
+      <Bunker at={[-1.7, normandyGround(-1.7, slopeZ) - 0.2, slopeZ]} scale={2} />
+      <Bunker at={[1.9, normandyGround(1.9, slopeZ - 0.1) - 0.2, slopeZ - 0.1]} scale={2} />
+      <Bunker at={[5, normandyGround(5, BLUFF.top + 0.4) - 0.16, BLUFF.top + 0.4]} scale={1.6} />
+      <Hedgehogs list={NORMANDY_HEDGEHOGS} mines />
+      <Instances geometry={g.box} material={m.patina} items={NORMANDY_TETRA} />
       <Instances geometry={g.box} material={m.foam} items={surf} shadows={false} />
       {(
         [
-          [-2.4, 2.6],
-          [0.2, 3.1],
-          [2.7, 2.5],
+          [-2.4, 3.7],
+          [0.2, 4.2],
+          [2.7, 3.6],
         ] as const
       ).map(([x, z]) => (
         <Lcvp key={x} at={[x, 0, z]} yaw={Math.PI / 2 + x * 0.03} scale={2} />
       ))}
       {(
         [
-          [0.4, 3.1, 0.9],
-          [2.8, 3.3, 1.4],
-          [5, 3, 0.4],
+          [-1.6, 3.4, 2.2],
+          [1.4, 3.7, 3],
+          [4.2, 3.2, 2],
         ] as const
       ).map(([x, y, z]) => (
         <Balloon key={x} at={[x, y, z]} yaw={0.4 + x * 0.1} scale={3} />

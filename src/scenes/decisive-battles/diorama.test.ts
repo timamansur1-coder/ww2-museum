@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ATOLL,
+  BLUFF,
   cameraAt,
-  CLIFF_Z,
   clipRing,
   kurskGround,
   KURSK_TRENCHES,
+  midwayGround,
   nodeCenter,
   normandyGround,
   project,
+  shoreZ,
   stageRise,
   STAGES,
   stalingradGround,
@@ -87,11 +90,24 @@ describe('экспозиция «Пять решающих кампаний»', 
     expect(clipRing(square, 30, 40, 30, 40)).toEqual([]);
   });
 
-  it('рельефы: Волга ниже воды у высокого берега, уступ Нормандии над пляжем, траншеи врезаны', () => {
+  it('рельефы: Волга ниже воды у террас, пологий берег Нормандии, атолл с лагуной, траншеи врезаны', () => {
     expect(stalingradGround(0, volgaZ(0) + 0.5)).toBeLessThan(WATER_Y);
     expect(stalingradGround(0, -1)).toBeGreaterThan(WATER_Y + 0.4);
-    expect(normandyGround(0, CLIFF_Z - 1)).toBeGreaterThan(normandyGround(0, 0.6) + 1.5);
-    expect(normandyGround(0, 3)).toBeLessThan(WATER_Y);
+    // Нормандия: плато над пляжем, у моря — ниже воды; склон нигде не круче 40°
+    expect(normandyGround(0, BLUFF.top - 0.5)).toBeGreaterThan(normandyGround(0, 1.2) + 1);
+    expect(normandyGround(0, shoreZ(0) + 1)).toBeLessThan(WATER_Y);
+    const step = 0.02;
+    for (let z = BLUFF.top - 0.5; z < shoreZ(0); z += step) {
+      for (const x of [-4, -1.5, 0, 1.5, 4]) {
+        const dy = Math.abs(normandyGround(x, z + step) - normandyGround(x, z));
+        expect(dy / step).toBeLessThan(Math.tan((40 * Math.PI) / 180));
+      }
+    }
+    // Мидуэй: риф над водой, лагуна мельче океана, но под водой
+    expect(midwayGround(ATOLL.x + ATOLL.reef * 1.15, ATOLL.z)).toBeGreaterThan(WATER_Y);
+    const lagoon = midwayGround(ATOLL.x, ATOLL.z - 0.3);
+    expect(lagoon).toBeLessThan(WATER_Y);
+    expect(lagoon).toBeGreaterThan(midwayGround(ATOLL.x, 3) + 0.2);
     const [x, z] = KURSK_TRENCHES[1]?.[4] ?? [0, 0];
     expect(kurskGround(x, z)).toBeLessThan(kurskGround(x, z + 0.4) - 0.08);
   });

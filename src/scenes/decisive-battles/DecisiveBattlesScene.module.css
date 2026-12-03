@@ -217,6 +217,12 @@
   left: var(--page-gutter);
   z-index: 1;
   max-width: 44rem;
+  /* Пустые места подписей пропускают клик к стрелкам карты под ними */
+  pointer-events: none;
+}
+
+.animated .captions :is(a, button) {
+  pointer-events: auto;
 }
 
 .animated .title,
