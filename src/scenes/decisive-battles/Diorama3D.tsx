@@ -166,7 +166,7 @@ export interface MapMarker {
  */
 const MARKER_LAYOUT: { height: number; anchor: number }[] = [
   { height: 1.45, anchor: 0.5 }, // Москва
-  { height: 0.75, anchor: 0.5 }, // Мидуэй
+  { height: 0.75, anchor: 1 }, // Мидуэй — табличка влево, не за край кадра
   { height: 0.8, anchor: 0 }, // Сталинград — табличка вправо
   { height: 0.32, anchor: 1 }, // Курск — табличка влево
   { height: 1.05, anchor: 0.5 }, // Нормандия
@@ -302,7 +302,7 @@ function OverviewMap({
               key={i}
               marker={mk}
               index={i}
-              labelScale={narrow ? 1.9 : 1}
+              labelScale={narrow ? 2.6 : 1}
               onSelect={onSelect}
             />
           ),

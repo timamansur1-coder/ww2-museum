@@ -243,7 +243,7 @@ function createKit() {
       color: PALETTE.ivory,
       roughness: 0.6,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.34,
       depthWrite: false,
     }),
     trail: new MeshBasicMaterial({
@@ -255,10 +255,14 @@ function createKit() {
       toneMapped: false,
     }),
   };
-  // Профиль аэростата: гладкое веретено, тупой нос и сужение к оперению
-  const balloonProfile = Array.from({ length: 17 }, (_, k) => {
-    const s = k / 16;
-    return new Vector2(0.08 * Math.sin(Math.PI * s) ** 0.8 * (1 - 0.25 * s), s * 0.31);
+  // Профиль аэростата: округлый тупой нос (s = 0), толстый корпус, вытянутое сужение к хвосту
+  const balloonProfile = Array.from({ length: 25 }, (_, k) => {
+    const s = k / 24;
+    const u = s < 0.35 ? (s - 0.35) / 0.35 : (s - 0.35) / 0.65;
+    return new Vector2(
+      0.085 * Math.sqrt(Math.max(0, 1 - u * u)) * (s < 0.35 ? 1 : 1 - 0.55 * u) + 0.004,
+      s * 0.31,
+    );
   });
   const g = {
     box: new BoxGeometry(1, 1, 1),
@@ -298,7 +302,7 @@ function createKit() {
       0.006,
     ),
     balloon: new LatheGeometry(balloonProfile, 20).rotateZ(Math.PI / 2),
-    fin: new BoxGeometry(0.07, 0.004, 0.09),
+    fin: new BoxGeometry(0.06, 0.004, 0.05),
     wake: new ShapeGeometry(
       polygon([
         [0, -0.05],
@@ -488,6 +492,8 @@ interface Cover {
   rock: string;
   beach?: string;
   seabed?: string;
+  /** У сцены есть вода: дно и пена у уреза (без воды низины остаются цветом покрова) */
+  water?: boolean;
 }
 
 const FOAM = new Color('#cfc9ba');
@@ -531,9 +537,11 @@ function Ground({
       c.copy(base);
       if (cover.beach) c.lerp(beach, 1 - step(WATER_Y + 0.08, WATER_Y + 0.2, h));
       c.lerp(rock, step(0.93, 0.72, ny));
-      c.lerp(seabed, step(WATER_Y - 0.01, WATER_Y - 0.08, h));
-      const foam = 1 - step(0, 0.045, Math.abs(h - WATER_Y));
-      c.lerp(FOAM, foam * 0.7 * step(0.6, 0.92, ny));
+      if (cover.water) {
+        c.lerp(seabed, step(WATER_Y - 0.01, WATER_Y - 0.08, h));
+        const foam = 1 - step(0, 0.045, Math.abs(h - WATER_Y));
+        c.lerp(FOAM, foam * 0.7 * step(0.6, 0.92, ny));
+      }
       colors.set([c.r, c.g, c.b], i * 3);
     }
     g.setAttribute('color', new BufferAttribute(colors, 3));
@@ -562,7 +570,7 @@ export function Water({ size }: { size: [number, number] }) {
         color={PALETTE.sea}
         roughness={0.3}
         metalness={0}
-        specularIntensity={0.1}
+        specularIntensity={0.04}
         envMapIntensity={0.5}
         normalMap={t.water}
         normalScale={[0.3, 0.3]}
@@ -582,10 +590,10 @@ const SEG_KURSK: [number, number] = [400, 325];
 
 const COVER = {
   moscow: { base: '#8a857a', rock: '#5a554c' },
-  midway: { base: '#8c826a', rock: '#6a6352', beach: '#8c826a', seabed: '#5d7a78' },
-  stalingrad: { base: '#4f493e', rock: '#3a352d', beach: '#62594a' },
+  midway: { base: '#8c826a', rock: '#6a6352', beach: '#8c826a', seabed: '#5d7a78', water: true },
+  stalingrad: { base: '#4f493e', rock: '#3a352d', beach: '#62594a', water: true },
   kursk: { base: '#4a4b3b', rock: '#3e3a31' },
-  normandy: { base: '#4b4c3d', rock: '#4a453b', beach: '#706754' },
+  normandy: { base: '#4b4c3d', rock: '#4a453b', beach: '#706754', water: true },
 } satisfies Record<string, Cover>;
 
 /**
@@ -1763,11 +1771,11 @@ function Balloon({ at, yaw, scale }: { at: Vec3; yaw: number; scale: number }) {
         <mesh
           geometry={g.fin}
           material={m.haze}
-          position={[-0.13, 0.055, 0]}
+          position={[-0.1, 0.05, 0]}
           rotation-x={Math.PI / 2}
         />
-        <mesh geometry={g.fin} material={m.haze} position={[-0.13, -0.05, 0.045]} rotation-x={-1} />
-        <mesh geometry={g.fin} material={m.haze} position={[-0.13, -0.05, -0.045]} rotation-x={1} />
+        <mesh geometry={g.fin} material={m.haze} position={[-0.1, -0.035, 0.035]} rotation-x={-1} />
+        <mesh geometry={g.fin} material={m.haze} position={[-0.1, -0.035, -0.035]} rotation-x={1} />
       </group>
       <mesh material={m.haze} position-y={-h / 2}>
         <cylinderGeometry args={[0.004, 0.004, h, 4]} />
@@ -1853,9 +1861,9 @@ export function NormandyStage() {
       ))}
       {(
         [
-          [-1.6, 3.4, 2.2],
-          [1.4, 3.7, 3],
-          [4.2, 3.2, 2],
+          [0.4, 2.2, 1.4],
+          [2.2, 2.6, 0.2],
+          [3.8, 2.1, 1.6],
         ] as const
       ).map(([x, y, z]) => (
         <Balloon key={x} at={[x, y, z]} yaw={0.4 + x * 0.1} scale={3} />
