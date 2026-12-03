@@ -5,7 +5,7 @@ import { MediaFigure } from '../components/ui/MediaFigure';
 import { SourcesPanel } from '../components/ui/SourcesPanel';
 import { content } from '../data';
 import { mediaById } from '../data/media';
-import { hallLink, HOLDERS, swatch } from '../features/map/atlas';
+import { flagUrl, hallLink, HOLDERS } from '../features/map/atlas';
 import {
   FIRST_MONTH,
   hasLocation,
@@ -131,7 +131,9 @@ export default function MapPage() {
             <ul className={styles.holders}>
               {HOLDERS.map((h) => (
                 <li key={h.id}>
-                  <span className={styles.swatch} style={{ background: swatch(h) }} />
+                  <span className={styles.swatch} style={{ background: h.fill }}>
+                    <img src={flagUrl(h)} alt="" />
+                  </span>
                   {h.label}
                 </li>
               ))}
@@ -140,9 +142,9 @@ export default function MapPage() {
           <figcaption className={styles.legendNote}>
             Схема обобщённая: границы и линии фронта проведены приблизительно и не являются точной
             картой. Закрашены метрополии и подконтрольные территории основных держав; колонии и
-            союзники второго плана не показаны. Полосы — условные цвета флагов, без гербов и эмблем;
-            Германия обозначена историческим государственным флагом 1935–1945 гг. Подложка: Natural
-            Earth, 1:110 млн, общественное достояние.
+            союзники второго плана не показаны. Территория залита цветом державы, на ней — её
+            государственный флаг 1939–1945 гг. в приглушённых тонах; мелкие детали гербов
+            схематичны. Подложка: Natural Earth, 1:110 млн, общественное достояние.
           </figcaption>
         </figure>
 

@@ -17,6 +17,7 @@ playwright-report/
 blob-report/
 playwright/.cache/
 playwright/.auth/
+.playwright-mcp/
 
 # Test coverage and Lighthouse reports
 coverage/

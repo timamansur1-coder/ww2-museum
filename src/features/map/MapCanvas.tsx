@@ -2,6 +2,7 @@ import {
   Map as MapLibreMap,
   NavigationControl,
   setWorkerUrl,
+  type ExpressionSpecification,
   type GeoJSONSource,
   type MapLayerMouseEvent,
   type StyleSpecification,
@@ -9,7 +10,7 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useRef, useState } from 'react';
-import { HOLDERS, patternTile } from './atlas';
+import { HOLDERS, iconUrl } from './atlas';
 import { SLICES, spanOf, type MappedEvent } from './mapState';
 import styles from './MapCanvas.module.css';
 
@@ -62,10 +63,23 @@ const toCollection = (events: readonly MappedEvent[], month: number) => ({
 const mapUrl = (file: string) =>
   new URL(`${import.meta.env.BASE_URL}map/${file}`, location.href).href;
 const TERRITORY_OPACITY = 0.5;
+const FLAG_OPACITY = 0.9;
+
+/** Цвет заливки территории по держателю (`holder` в territories.geojson). */
+// приведение: типы MapLibre не описывают match с переменным числом пар «значение — цвет»
+const HOLDER_FILL = [
+  'match',
+  ['get', 'holder'],
+  ...HOLDERS.flatMap((h) => [h.id, h.fill]),
+  C.land,
+] as unknown as ExpressionSpecification;
+const ICON_SIZE: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 0.5, 0.6, 3, 1];
 
 // Полностью локальный стиль: ни тайл-серверов, ни ключей, ни шрифтов-глифов (текста на карте нет).
 // Территории — схема из public/map/territories.geojson; поверх неё «маска океана» обрезает
 // полигоны по береговой линии. Срезы переключаются прозрачностью (fill-opacity-transition).
+// Флаги — значки по одному на каждую часть территории (MapLibre ставит их в «полюс недоступности»
+// полигона), поверх маски океана; переключаются вместе с заливкой.
 const style = (reduced: boolean): StyleSpecification => ({
   version: 8,
   sources: {
@@ -84,11 +98,7 @@ const style = (reduced: boolean): StyleSpecification => ({
       source: 'territories',
       filter: ['==', ['get', 'slice'], s.id] as ['==', ['get', string], string],
       paint: {
-        'fill-pattern': ['concat', 'flag-', ['get', 'holder']] as [
-          'concat',
-          string,
-          ['get', string],
-        ],
+        'fill-color': HOLDER_FILL,
         'fill-opacity': 0,
         'fill-opacity-transition': { duration: reduced ? 0 : 900, delay: 0 },
       },
@@ -106,6 +116,23 @@ const style = (reduced: boolean): StyleSpecification => ({
       source: 'grid',
       paint: { 'line-color': C.grid, 'line-width': 0.5, 'line-opacity': 0.25 },
     },
+    ...SLICES.map((s) => ({
+      id: `flags-${s.id}`,
+      type: 'symbol' as const,
+      source: 'territories',
+      filter: ['==', ['get', 'slice'], s.id] as ['==', ['get', string], string],
+      layout: {
+        'icon-image': ['concat', 'flag-', ['get', 'holder']] as ['concat', string, ['get', string]],
+        // все срезы лежат друг на друге: значки не вытесняют друг друга, видимость — прозрачностью
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'icon-size': ICON_SIZE,
+      },
+      paint: {
+        'icon-opacity': 0,
+        'icon-opacity-transition': { duration: reduced ? 0 : 900, delay: 0 },
+      },
+    })),
     {
       id: 'events',
       type: 'circle',
@@ -200,10 +227,16 @@ export default function MapCanvas({
       return;
     }
     map.touchZoomRotate.disableRotation();
-    // Узоры «флагов» рисуются по запросу стиля: flag-<держатель>
-    map.on('styleimagemissing', ({ id }: { id: string }) => {
+    // Узоры флагов (SVG) грузятся по запросу стиля: flag-<держатель>. Resolver, а не событие
+    // styleimagemissing: MapLibre ждёт его до проверки и не пишет «Image … could not be loaded»
+    map.setMissingStyleImageResolver(async (id) => {
       const holder = HOLDERS.find((h) => `flag-${h.id}` === id);
-      if (holder && !map.hasImage(id)) map.addImage(id, patternTile(holder));
+      if (!holder) return;
+      const img = new Image();
+      img.src = iconUrl(holder);
+      await img.decode();
+      // карта могла быть снята, а узор — добавлен параллельным запросом, пока шла декодировка
+      if (mapRef.current === map && !map.hasImage(id)) map.addImage(id, img, { pixelRatio: 2 });
     });
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     map.on('load', () => setReady(true));
@@ -229,12 +262,11 @@ export default function MapCanvas({
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    for (const s of SLICES)
-      map.setPaintProperty(
-        `territory-${s.id}`,
-        'fill-opacity',
-        s.id === sliceId ? TERRITORY_OPACITY : 0,
-      );
+    for (const s of SLICES) {
+      const on = s.id === sliceId;
+      map.setPaintProperty(`territory-${s.id}`, 'fill-opacity', on ? TERRITORY_OPACITY : 0);
+      map.setPaintProperty(`flags-${s.id}`, 'icon-opacity', on ? FLAG_OPACITY : 0);
+    }
   }, [ready, sliceId]);
 
   useEffect(() => {

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { WarEvent } from '../../types/history';
-import { HOLDERS, patternTile, swatch } from './atlas';
+import { flagSvg, flagUrl, HOLDERS, ICON_H, iconSvg } from './atlas';
 import {
   currentEvent,
   hasLocation,
@@ -72,27 +72,46 @@ describe('шкала атласа', () => {
     expect(hasLocation(EVENTS[2] as WarEvent)).toBe(false);
   });
 
-  it('узоры флагов: плитка RGBA и CSS-образец для каждого держателя', () => {
+  it('флаги: SVG с размерами по пропорциям полотнища, data-URL для легенды и значок для карты', () => {
+    const ratio: Record<string, number> = {
+      germany: 5 / 3,
+      italy: 3 / 2,
+      japan: 10 / 7,
+      ussr: 2,
+      uk: 2,
+      usa: 1.9,
+      france: 3 / 2,
+      china: 3 / 2,
+    };
     for (const h of HOLDERS) {
-      const tile = patternTile(h);
-      expect(tile.data).toHaveLength(tile.width * tile.height * 4);
-      expect(swatch(h)).toMatch(
-        h.dir === 'flag' ? /^url\("data:image\/svg/ : /^repeating-linear-gradient/,
+      expect(h.flag.w / h.flag.h).toBeCloseTo(ratio[h.id] ?? 0, 5);
+      expect(flagSvg(h, 60)).toContain(
+        `width="${+(60 * (ratio[h.id] ?? 0)).toFixed(2)}" height="60"`,
       );
+      expect(flagUrl(h)).toMatch(/^data:image\/svg\+xml,%3Csvg/);
+      // значок для карты — вдвое крупнее (pixelRatio 2), с рамкой 1 px
+      expect(iconSvg(h)).toContain(`height="${(ICON_H + 2) * 2}"`);
     }
   });
 
-  it('флаг Германии: угол — поле, центр — крест, точка на круге вне креста — белая', () => {
-    const germany = HOLDERS.find((h) => h.id === 'germany');
-    if (germany?.dir !== 'flag') throw new Error('нет флага Германии');
-    const { data, width } = patternTile(germany);
-    const px = (x: number, y: number) => [
-      ...data.slice((y * width + x) * 4, (y * width + x) * 4 + 3),
-    ];
-    expect(px(0, 0)).toEqual([0x8a, 0x3a, 0x31]);
-    expect(px(40, 40)).toEqual([0x2e, 0x2d, 0x29]);
-    // пустая клетка (1, 0) сетки креста внутри круга
-    expect(px(42, 32)).toEqual([0xcf, 0xc8, 0xb8]);
+  it('флаги: исторические детали из ТЗ (48 звёзд, 13 полос, 12 лучей, щит под короной)', () => {
+    const body = (id: string) => HOLDERS.find((h) => h.id === id)?.flag.body ?? '';
+    const paths = (id: string) =>
+      [...body(id).matchAll(/<path d="([^"]+)"/g)].map((m) => m[1] ?? '');
+    // США 1912–1959: 7 красных полос на белом поле = 13 полос; 48 звёзд одним контуром
+    expect(body('usa').match(/<rect y=/g)).toHaveLength(7);
+    expect(paths('usa')[0]?.match(/M/g)).toHaveLength(48);
+    // Китайская Республика: солнце — звезда из 12 лучей (24 вершины)
+    expect(paths('china')[0]?.split(/[ML]/).filter(Boolean)).toHaveLength(24);
+    // Королевство Италия: синяя кайма щита, красный щит с белым крестом, корона
+    expect(body('italy')).toMatch(/clip-path="url\(#it-s\)"/);
+    expect(paths('italy')).toHaveLength(3);
+    // Германия, СССР: поля различаются; Япония: диск смещён к древку (cx 49 из 100)
+    const fill = (id: string) => HOLDERS.find((h) => h.id === id)?.fill;
+    expect(fill('germany')).not.toBe(fill('ussr'));
+    expect(body('japan')).toContain('cx="49"');
+    // свастика: 17 клеток сетки 5×5
+    expect(body('germany').match(/<rect x=/g)).toHaveLength(17);
   });
 });
 
