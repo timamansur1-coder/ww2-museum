@@ -13,7 +13,7 @@ const ENTRANCES = [
   { to: '/nuclear', label: 'Ядерный проект' },
   { to: '/holocaust', label: 'Холокост' },
   { to: '/kyrgyzstan', label: 'Кыргызстан в годы войны' },
-  { to: '/map', label: 'Интерактивная карта' },
+  { to: '/map', label: 'Карта и хронология' },
 ] as const;
 
 export default function HomePage() {

@@ -9,7 +9,8 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useRef, useState } from 'react';
-import type { MappedEvent } from './mapState';
+import { HOLDERS, patternTile } from './atlas';
+import { SLICES, spanOf, type MappedEvent } from './mapState';
 import styles from './MapCanvas.module.css';
 
 // MapLibre ищет воркер рядом со своим модулем, а Vite склеивает его в чанк: отдаём файл воркера ассетом
@@ -46,29 +47,53 @@ function graticule(step = 15) {
   };
 }
 
-const toCollection = (events: readonly MappedEvent[]) => ({
+/** Точки событий, начавшихся к выбранному месяцу; завершённые — приглушены. */
+const toCollection = (events: readonly MappedEvent[], month: number) => ({
   type: 'FeatureCollection' as const,
-  features: events.map((e) => ({
-    type: 'Feature' as const,
-    properties: { id: e.id },
-    geometry: { type: 'Point' as const, coordinates: [e.location.lon, e.location.lat] },
-  })),
+  features: events
+    .filter((e) => spanOf(e).from <= month)
+    .map((e) => ({
+      type: 'Feature' as const,
+      properties: { id: e.id, past: spanOf(e).to < month },
+      geometry: { type: 'Point' as const, coordinates: [e.location.lon, e.location.lat] },
+    })),
 });
 
-// Полностью локальный стиль: ни тайл-серверов, ни ключей, ни шрифтов-глифов (текста на карте нет)
-const STYLE: StyleSpecification = {
+const mapUrl = (file: string) =>
+  new URL(`${import.meta.env.BASE_URL}map/${file}`, location.href).href;
+const TERRITORY_OPACITY = 0.5;
+
+// Полностью локальный стиль: ни тайл-серверов, ни ключей, ни шрифтов-глифов (текста на карте нет).
+// Территории — схема из public/map/territories.geojson; поверх неё «маска океана» обрезает
+// полигоны по береговой линии. Срезы переключаются прозрачностью (fill-opacity-transition).
+const style = (reduced: boolean): StyleSpecification => ({
   version: 8,
   sources: {
-    land: {
-      type: 'geojson',
-      data: new URL(`${import.meta.env.BASE_URL}map/ne_110m_land.geojson`, location.href).href,
-    },
+    land: { type: 'geojson', data: mapUrl('ne_110m_land.geojson') },
+    territories: { type: 'geojson', data: mapUrl('territories.geojson') },
+    ocean: { type: 'geojson', data: mapUrl('ocean-mask.geojson') },
     grid: { type: 'geojson', data: graticule() },
-    events: { type: 'geojson', data: toCollection([]) },
+    events: { type: 'geojson', data: toCollection([], 0) },
   },
   layers: [
     { id: 'bg', type: 'background', paint: { 'background-color': C.bg } },
     { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': C.land } },
+    ...SLICES.map((s) => ({
+      id: `territory-${s.id}`,
+      type: 'fill' as const,
+      source: 'territories',
+      filter: ['==', ['get', 'slice'], s.id] as ['==', ['get', string], string],
+      paint: {
+        'fill-pattern': ['concat', 'flag-', ['get', 'holder']] as [
+          'concat',
+          string,
+          ['get', string],
+        ],
+        'fill-opacity': 0,
+        'fill-opacity-transition': { duration: reduced ? 0 : 900, delay: 0 },
+      },
+    })),
+    { id: 'ocean', type: 'fill', source: 'ocean', paint: { 'fill-color': C.bg } },
     {
       id: 'coast',
       type: 'line',
@@ -88,6 +113,8 @@ const STYLE: StyleSpecification = {
       paint: {
         'circle-radius': 6,
         'circle-color': C.point,
+        'circle-opacity': ['case', ['get', 'past'], 0.45, 1],
+        'circle-stroke-opacity': ['case', ['get', 'past'], 0.45, 1],
         'circle-stroke-color': C.ivory,
         'circle-stroke-width': 1,
       },
@@ -105,7 +132,7 @@ const STYLE: StyleSpecification = {
       },
     },
   ],
-};
+});
 
 const LOCALE = {
   'Map.Title': 'Карта событий. Те же события перечислены в списке под картой',
@@ -119,19 +146,29 @@ const LOCALE = {
 
 interface MapCanvasProps {
   events: readonly MappedEvent[];
+  month: number;
+  sliceId: string;
   selectedId: string | null;
   onSelect: (id: string) => void;
   reduced: boolean;
 }
 
 /** Холст MapLibre. Грузится лениво: maplibre-gl не попадает в основной бандл. */
-export default function MapCanvas({ events, selectedId, onSelect, reduced }: MapCanvasProps) {
+export default function MapCanvas({
+  events,
+  month,
+  sliceId,
+  selectedId,
+  onSelect,
+  reduced,
+}: MapCanvasProps) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const onSelectRef = useRef(onSelect);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const reducedAtStart = useRef(reduced);
   useEffect(() => {
     onSelectRef.current = onSelect;
   });
@@ -143,7 +180,7 @@ export default function MapCanvas({ events, selectedId, onSelect, reduced }: Map
     try {
       map = new MapLibreMap({
         container,
-        style: STYLE,
+        style: style(reducedAtStart.current),
         center: [20, 30],
         zoom: 1,
         minZoom: 0.5,
@@ -163,6 +200,11 @@ export default function MapCanvas({ events, selectedId, onSelect, reduced }: Map
       return;
     }
     map.touchZoomRotate.disableRotation();
+    // Узоры «флагов» рисуются по запросу стиля: flag-<держатель>
+    map.on('styleimagemissing', ({ id }: { id: string }) => {
+      const holder = HOLDERS.find((h) => `flag-${h.id}` === id);
+      if (holder && !map.hasImage(id)) map.addImage(id, patternTile(holder));
+    });
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     map.on('load', () => setReady(true));
     map.on('error', () => setFailed(true));
@@ -180,8 +222,20 @@ export default function MapCanvas({ events, selectedId, onSelect, reduced }: Map
   }, []);
 
   useEffect(() => {
-    if (ready) mapRef.current?.getSource<GeoJSONSource>('events')?.setData(toCollection(events));
-  }, [ready, events]);
+    if (ready)
+      mapRef.current?.getSource<GeoJSONSource>('events')?.setData(toCollection(events, month));
+  }, [ready, events, month]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    for (const s of SLICES)
+      map.setPaintProperty(
+        `territory-${s.id}`,
+        'fill-opacity',
+        s.id === sliceId ? TERRITORY_OPACITY : 0,
+      );
+  }, [ready, sliceId]);
 
   useEffect(() => {
     const map = mapRef.current;

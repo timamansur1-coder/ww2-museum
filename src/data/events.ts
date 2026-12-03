@@ -40,6 +40,19 @@ const otherEvents: WarEvent[] = [
   {
     ...base,
     mediaIds: [],
+    id: 'fall-of-france',
+    date: '1940-06-22',
+    title: 'Перемирие Франции с Германией',
+    summary:
+      'Франция подписала перемирие с Германией: северная половина страны оккупирована, на юге установлен коллаборационистский режим со столицей в Виши.',
+    section: 'war',
+    theater: 'europe',
+    location: { lon: 2.35, lat: 48.86, label: 'Франция (Париж)' },
+    sources: ['ushmm-ww2-in-depth', 'ushmm-ww2-key-dates'],
+  },
+  {
+    ...base,
+    mediaIds: [],
     id: 'surrender-reims',
     date: '1945-05-07',
     title: 'Капитуляция Германии в Реймсе',
@@ -61,6 +74,33 @@ const otherEvents: WarEvent[] = [
     theater: 'eastern-front',
     location: { lon: 23.69, lat: 52.1, label: 'Западная граница СССР (Брест)' },
     sources: ['ushmm-invasion-of-ussr'],
+  },
+  {
+    ...base,
+    datePrecision: 'month',
+    mediaIds: [],
+    id: 'siege-of-leningrad',
+    date: '1941-09',
+    title: 'Начало блокады Ленинграда',
+    summary:
+      'Германские войска быстро заняли Прибалтику и вместе с финскими войсками к сентябрю 1941 года осадили Ленинград.',
+    section: 'war',
+    theater: 'eastern-front',
+    location: { lon: 30.32, lat: 59.94, label: 'Ленинград (ныне Санкт-Петербург)' },
+    sources: ['ushmm-ww2-key-dates'],
+  },
+  {
+    ...base,
+    mediaIds: ['holocaust-auschwitz-gate'],
+    id: 'auschwitz-liberation',
+    date: '1945-01-27',
+    title: 'Освобождение Освенцима',
+    summary:
+      'Солдаты 60-й армии 1-го Украинского фронта открыли ворота лагеря Аушвиц (Освенцим); в лагере оставались несколько тысяч узников.',
+    section: 'holocaust',
+    theater: 'eastern-front',
+    location: { lon: 19.2, lat: 50.03, label: 'Освенцим (Польша)' },
+    sources: ['auschwitz-museum-liberation', 'ushmm-liberation'],
   },
   {
     ...base,
@@ -118,7 +158,7 @@ const otherEvents: WarEvent[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['nuclear-hiroshima-cloud'],
     id: 'hiroshima',
     date: '1945-08-06',
     title: 'Атомная бомбардировка Хиросимы',
@@ -130,7 +170,7 @@ const otherEvents: WarEvent[] = [
   },
   {
     ...base,
-    mediaIds: [],
+    mediaIds: ['nuclear-nagasaki-cloud'],
     id: 'nagasaki',
     date: '1945-08-09',
     title: 'Атомная бомбардировка Нагасаки',

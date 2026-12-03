@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react';
-import { Navigate, Outlet, useMatches, type RouteObject } from 'react-router';
+import { Navigate, Outlet, useLocation, useMatches, type RouteObject } from 'react-router';
 import { PageShell, type HallTheme } from '../components/layout/PageShell';
 import HomePage from '../pages/HomePage';
 import NotFoundPage from '../pages/NotFoundPage';
@@ -10,7 +10,6 @@ const NuclearPage = lazy(() => import('../pages/NuclearPage'));
 const HolocaustPage = lazy(() => import('../pages/HolocaustPage'));
 const KyrgyzstanPage = lazy(() => import('../pages/KyrgyzstanPage'));
 const MapPage = lazy(() => import('../pages/MapPage'));
-const TimelinePage = lazy(() => import('../pages/TimelinePage'));
 const FiguresPage = lazy(() => import('../pages/FiguresPage'));
 
 interface RouteHandle {
@@ -35,6 +34,13 @@ function RootLayout() {
   );
 }
 
+// F5-03: хронология объединена с картой. Старые ссылки /timeline?year=&event= ведут в /map
+// с тем же query и якорем (/map понимает ?year= и ?event=).
+function TimelineRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/map', search, hash }} replace />;
+}
+
 const hall = (path: string, theme: HallTheme, Page: ComponentType): RouteObject => ({
   path,
   element: <Page />,
@@ -52,7 +58,7 @@ export const routes: RouteObject[] = [
       hall('holocaust', 'holocaust', HolocaustPage),
       hall('kyrgyzstan', 'kyrgyzstan', KyrgyzstanPage),
       hall('map', 'map', MapPage),
-      hall('timeline', 'timeline', TimelinePage),
+      { path: 'timeline', element: <TimelineRedirect /> },
       hall('figures', 'figures', FiguresPage),
       // Отдельного архива больше нет (F5-01): источники — внизу каждой страницы; старые ссылки ведут на главную
       { path: 'archive', element: <Navigate to="/" replace /> },
