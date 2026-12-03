@@ -6,7 +6,7 @@
  */
 .scene {
   position: relative;
-  background: var(--c-charcoal-900);
+  background: var(--color-bg);
   color: var(--color-text);
 }
 
@@ -15,10 +15,32 @@
   overflow: hidden;
   background: linear-gradient(
     to bottom,
-    var(--c-charcoal-900) 0%,
+    var(--color-bg) 0%,
     var(--c-military-700) 62%,
     var(--c-charcoal-700) 100%
   );
+}
+
+/* Края кадра растворяются в фоне страницы: без рамки и шва с соседними блоками главной */
+.stage::before,
+.stage::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 18%;
+  pointer-events: none;
+}
+
+.stage::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--color-bg), transparent);
+}
+
+.stage::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--color-bg), transparent);
 }
 
 .animated {
@@ -238,4 +260,46 @@
   font-family: var(--font-utility);
   font-size: var(--fs-caption);
   color: var(--color-text-muted);
+}
+
+/* Переключатель кампаний (только анимированный вариант): внизу кадра, поверх графики */
+.switcher {
+  position: absolute;
+  right: var(--page-gutter);
+  bottom: var(--space-6);
+  left: var(--page-gutter);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+}
+
+.jump {
+  position: relative;
+  min-height: var(--tap-min);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.jump:hover {
+  color: var(--color-text);
+}
+
+/* Отметка активной кампании: масштаб по X задаёт таймлайн (GSAP), CSS — только форма */
+.mark {
+  position: absolute;
+  right: 0;
+  bottom: var(--space-1);
+  left: 0;
+  height: 2px;
+  background: var(--color-text);
+  transform-origin: left center;
 }

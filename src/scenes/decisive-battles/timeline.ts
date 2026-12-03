@@ -1,6 +1,6 @@
 import type Lenis from 'lenis';
 import type { RefObject } from 'react';
-import { revealOnFocus } from '../../features/motion/revealOnFocus';
+import { revealOnFocus, scrollToProgress } from '../../features/motion/revealOnFocus';
 import { sceneTimeline, spanOn } from '../../features/motion/sceneTimeline';
 
 export const DECISIVE_BATTLES_ID = 'decisive-battles';
@@ -8,14 +8,19 @@ export const DECISIVE_BATTLES_ID = 'decisive-battles';
 /**
  * Кампании в хронологическом порядке по дате начала (решение владельца при закрытии Дня 2).
  * Даты и тезис берутся из события реестра (eventId) — только опубликованного (verified).
- * id — якорь в главе зала «Война»: /war#campaign-<id>.
+ * id — якорь в главе зала «Война»: /war#campaign-<id>; short — подпись кнопки переключателя.
  */
 export const CAMPAIGNS = [
-  { id: 'moscow', name: 'Битва за Москву', eventId: 'battle-of-moscow' },
-  { id: 'midway', name: 'Битва за Мидуэй', eventId: 'battle-of-midway' },
-  { id: 'stalingrad', name: 'Сталинградская битва', eventId: 'battle-of-stalingrad' },
-  { id: 'kursk', name: 'Курская битва', eventId: 'battle-of-kursk' },
-  { id: 'normandy', name: 'Высадка в Нормандии', eventId: 'normandy-landings' },
+  { id: 'moscow', name: 'Битва за Москву', short: 'Москва', eventId: 'battle-of-moscow' },
+  { id: 'midway', name: 'Битва за Мидуэй', short: 'Мидуэй', eventId: 'battle-of-midway' },
+  {
+    id: 'stalingrad',
+    name: 'Сталинградская битва',
+    short: 'Сталинград',
+    eventId: 'battle-of-stalingrad',
+  },
+  { id: 'kursk', name: 'Курская битва', short: 'Курск', eventId: 'battle-of-kursk' },
+  { id: 'normandy', name: 'Высадка в Нормандии', short: 'Нормандия', eventId: 'normandy-landings' },
 ] as const;
 
 const SLIDE_START = 12;
@@ -66,6 +71,14 @@ export function buildDecisiveBattles(scope: HTMLElement, lenis: RefObject<Lenis 
   CAMPAIGNS.forEach((_, i) => {
     const start = SLIDE_START + i * SLIDE_LENGTH;
     span(`slide-${i}`, { opacity: 0, y: 24 }, { opacity: 1, y: 0 }, start, start + 3);
+    // Переключатель: отметка под кнопкой кампании видна, пока идёт её окно
+    span(`mark-${i}`, { scaleX: 0 }, { scaleX: 1 }, start, start + 3);
+    if (i < CAMPAIGNS.length - 1)
+      span(`mark-${i}`, { scaleX: 1 }, { scaleX: 0 }, start + 13, start + 16, false);
+    const jump = scope.querySelector(`[data-campaign="${i}"]`);
+    const go = () => scrollToProgress(tl, lenis, start + 8, false);
+    jump?.addEventListener('click', go);
+    cleanups.push(() => jump?.removeEventListener('click', go));
     if (i > 0) span(`art-${i}`, { opacity: 0 }, { opacity: 1 }, start, start + 3);
     if (i < CAMPAIGNS.length - 1) {
       // Первый твин art-0 — затухание: он же рисует её видимой с начала сцены

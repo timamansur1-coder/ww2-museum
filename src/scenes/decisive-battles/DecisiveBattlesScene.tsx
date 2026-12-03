@@ -15,7 +15,7 @@ const PUBLISHED = new Map(
 );
 
 const TEXT = {
-  title: 'Решающие сражения',
+  title: 'Пять решающих кампаний',
   description:
     'Сцена-заставка главы о решающих сражениях в манере гравюры. У каждой из пяти кампаний свой кадр: заснеженный лес, противотанковые ежи и танки под Москвой; авианосцы и пикирующие бомбардировщики у Мидуэя; заводские руины и разбитый мост в Сталинграде; орудия, окопы и танковый клин под Курском; десантные катера, аэростаты и береговые заграждения в Нормандии. Изображение символическое, без сцен ранений и гибели.',
   more: 'Подробнее — в главе IV «Решающие сражения» зала «Война 1939–1945».',
@@ -98,6 +98,18 @@ function DecisiveBattlesFrame({ variant, ref }: FrameProps) {
           </Button>
         </div>
       </div>
+      {variant === 'animated' && (
+        // Переключатель: кнопка прокручивает к середине окна кампании; отметку ведёт таймлайн
+        <nav className={styles.switcher} aria-label="Переключатель кампаний">
+          {CAMPAIGNS.map((c, i) => (
+            <button key={c.id} type="button" className={styles.jump} data-campaign={i}>
+              <span className="visually-hidden">Показать кампанию: </span>
+              {c.short}
+              <span className={styles.mark} data-part={`mark-${i}`} aria-hidden="true" />
+            </button>
+          ))}
+        </nav>
+      )}
     </section>
   );
 }
