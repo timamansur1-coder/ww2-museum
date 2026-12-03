@@ -1,6 +1,6 @@
 import { expect, KYRGYZ_PUBLISHED, test } from './fixtures';
 
-// Каркасы опорных залов (D2-03…D2-06) и блок «Залы музея» на главной (D2-09).
+// Каркасы опорных залов (D2-03…D2-06) и витрина «Экспозиция музея» на главной (F5-04).
 // h1, отсутствие горизонтальной прокрутки и axe для всех маршрутов — в routes.spec.ts.
 
 const HALLS = [
@@ -136,24 +136,47 @@ test('/holocaust: без scroll-сцен, пинов и анимированно
   await expect(page.locator('canvas')).toHaveCount(0);
 });
 
-test('главная: «Залы музея» — четыре кадра I–IV и входы в карту и хронологию', async ({ page }) => {
+test('главная: «Экспозиция музея» — шесть разделов I–VI со снимками и переходом в раздел', async ({
+  page,
+}) => {
   await page.goto('/');
-  const halls = page.getByRole('region', { name: 'Залы музея' });
-  const frames = halls.getByRole('heading', { level: 3 }).getByRole('link');
-  await expect(frames).toHaveCount(4);
-  expect(await frames.evaluateAll((els) => els.map((el) => el.getAttribute('href')))).toEqual([
-    '/war',
-    '/nuclear',
-    '/holocaust',
-    '/kyrgyzstan',
-  ]);
-  await expect(frames.first()).toHaveAccessibleName(/^Зал I: /);
-
-  const tools = halls.getByRole('navigation', { name: 'Карта и хронология' }).getByRole('link');
-  expect(await tools.evaluateAll((els) => els.map((el) => el.getAttribute('href')))).toEqual([
+  const exhibition = page.getByRole('region', { name: 'Экспозиция музея' });
+  const links = exhibition.getByRole('heading', { level: 3 }).getByRole('link');
+  await expect(links).toHaveCount(6);
+  expect(await links.evaluateAll((els) => els.map((el) => el.getAttribute('href')))).toEqual([
     '/map',
+    '/war',
+    '/figures',
+    '/kyrgyzstan',
+    '/holocaust',
+    '/nuclear',
   ]);
+  await expect(links.first()).toHaveAccessibleName(/^Раздел I: /);
+  await expect(links.last()).toHaveAccessibleName(/^Раздел VI: /);
+  await expect(exhibition.locator('img[loading="lazy"]')).toHaveCount(6);
 
-  await halls.getByRole('link', { name: /Кыргызстан в годы войны/ }).click();
+  await links.filter({ hasText: 'Кыргызстан в годы войны' }).click();
   await expect(page).toHaveURL('/kyrgyzstan');
+});
+
+test('главная: «Обзор экспозиции» прокручивает к витрине и переносит на неё фокус', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Начать осмотр' })
+    .getByRole('button', { name: 'Обзор экспозиции' })
+    .click();
+  const exhibition = page.getByRole('region', { name: 'Экспозиция музея' });
+  await expect(exhibition).toBeFocused();
+  await expect(exhibition.getByRole('heading', { level: 2 })).toBeInViewport();
+});
+
+test('главная: финал ведёт в «Карту и хронологию»', async ({ page }) => {
+  await page.goto('/');
+  const finale = page.getByRole('region', { name: 'Шесть лет войны на одной карте' });
+  await expect(finale.getByRole('link', { name: 'Открыть карту и хронологию' })).toHaveAttribute(
+    'href',
+    '/map',
+  );
 });

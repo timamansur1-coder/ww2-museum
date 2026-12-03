@@ -1,72 +1,87 @@
 import { Link } from 'react-router';
 import { toRoman } from '../editorial/roman';
-import styles from './HallsStrip.module.css';
+import { Caption } from '../ui/Caption';
+import { EXHIBITION } from './exhibitionSections';
+import styles from './Exhibition.module.css';
 
-// Аннотации описывают только устройство экспозиции, без исторических утверждений.
-const HALLS = [
-  {
-    to: '/war',
-    title: 'Война 1939–1945: основное',
-    note: 'Причины, участники, ход войны, решающие сражения и итоги — в семи главах.',
-  },
-  {
-    to: '/nuclear',
-    title: 'Ядерный проект',
-    note: 'От открытия деления ядра до начала ядерной эпохи — в девяти главах.',
-  },
-  {
-    to: '/holocaust',
-    title: 'Холокост',
-    note: 'Зал памяти: десять глав, сдержанная подача, без визуальных эффектов.',
-  },
-  {
-    to: '/kyrgyzstan',
-    title: 'Кыргызстан в годы войны',
-    note: 'Стена памяти, фронт, тыл и документы — в восьми главах.',
-  },
-] as const;
+export const EXHIBITION_ID = 'exhibition';
 
-const TOOLS = [
-  {
-    to: '/map',
-    title: 'Карта и хронология',
-    note: 'Атлас 1939–1945: территории, события и шкала времени',
-  },
-] as const;
-
-/** «Залы музея» на главной: четыре опорных зала как кадры киноплёнки + вход в атлас «Карта и хронология». */
-export function HallsStrip() {
+/**
+ * «Экспозиция музея» на главной: шесть разделов редакционной сеткой (7/5, 5/7, 7/5 на десктопе,
+ * две колонки на планшете, одна на телефоне). Вся карточка кликабельна через растянутую ссылку
+ * заголовка; ссылки подписи к снимку лежат над ней. У кадров фиксированные пропорции:
+ * высота блока не меняется после загрузки снимков, и пины сцен ниже не смещаются.
+ */
+export function Exhibition() {
   return (
-    <section className={styles.section} aria-labelledby="halls-title">
+    <section
+      id={EXHIBITION_ID}
+      className={styles.section}
+      aria-labelledby="exhibition-title"
+      tabIndex={-1}
+    >
       <div className={styles.inner}>
-        <p className="label">Экспозиция</p>
-        <h2 id="halls-title" className={styles.heading}>
-          Залы музея
-        </h2>
-        <ol className={styles.strip}>
-          {HALLS.map((hall, i) => (
-            <li key={hall.to} className={styles.frame}>
-              <span className={styles.number} aria-hidden="true">
-                {toRoman(i + 1)}
-              </span>
-              <h3 className={styles.title}>
-                <Link to={hall.to} className={styles.link}>
-                  <span className="visually-hidden">Зал {toRoman(i + 1)}: </span>
-                  {hall.title}
-                </Link>
-              </h3>
-              <p className={styles.note}>{hall.note}</p>
-            </li>
-          ))}
+        <div className={styles.head}>
+          <h2 id="exhibition-title" className={styles.heading}>
+            Экспозиция музея
+          </h2>
+          <p className={styles.lead}>
+            Шесть разделов: атлас войны, залы о её ходе, людях, Кыргызстане, Холокосте и атомной
+            эре.
+          </p>
+        </div>
+        <ol className={styles.grid}>
+          {EXHIBITION.map((s, i) => {
+            const n = toRoman(i + 1);
+            const { photo } = s;
+            return (
+              <li key={s.to} className={styles.card}>
+                <figure className={styles.figure}>
+                  <div className={styles.frame}>
+                    <img
+                      src={photo.src}
+                      alt={photo.alt}
+                      width={photo.width}
+                      height={photo.height}
+                      loading="lazy"
+                      decoding="async"
+                      style={{ objectPosition: s.focus }}
+                    />
+                  </div>
+                  <Caption as="figcaption">
+                    Фото: {photo.author}, {photo.year}. Лицензия:{' '}
+                    {photo.licenseUrl ? (
+                      <a href={photo.licenseUrl} rel="license noreferrer">
+                        {photo.license}
+                      </a>
+                    ) : (
+                      photo.license
+                    )}
+                    . <a href={photo.pageUrl}>Страница файла на Wikimedia Commons</a>
+                  </Caption>
+                </figure>
+                <div className={styles.text}>
+                  <span className={styles.number} aria-hidden="true">
+                    {n}
+                  </span>
+                  <h3 className={styles.title}>
+                    <Link to={s.to} className={styles.link}>
+                      <span className="visually-hidden">Раздел {n}: </span>
+                      {s.title}
+                    </Link>
+                  </h3>
+                  <p className={styles.note}>{s.note}</p>
+                  <span className={styles.go} aria-hidden="true">
+                    Перейти в раздел
+                    <svg viewBox="0 0 16 16" width="16" height="16">
+                      <path d="M2 8h11M9 4l4 4-4 4" />
+                    </svg>
+                  </span>
+                </div>
+              </li>
+            );
+          })}
         </ol>
-        <nav aria-label="Карта и хронология" className={styles.tools}>
-          {TOOLS.map((tool) => (
-            <Link key={tool.to} to={tool.to} className={styles.tool}>
-              <span className={styles.toolTitle}>{tool.title}</span>
-              <span className={styles.toolNote}>{tool.note}</span>
-            </Link>
-          ))}
-        </nav>
       </div>
     </section>
   );

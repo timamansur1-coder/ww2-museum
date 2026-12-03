@@ -1,6 +1,12 @@
-/* «Залы музея»: полоса киноплёнки с перфорацией (план 5.1, 6.6 «Кинозал») */
+/* «Экспозиция музея»: редакционная сетка снимков 1939–1945 гг. без рамок-коробок */
 .section {
+  scroll-margin-top: var(--header-h);
   background: var(--color-bg);
+}
+
+/* Фокус переносится сюда кнопкой «Обзор экспозиции»: сама секция не интерактивна */
+.section:focus {
+  outline: none;
 }
 
 .inner {
@@ -9,74 +15,97 @@
   padding: var(--space-section) var(--page-gutter);
 }
 
+.head {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
 .heading {
-  margin: var(--space-3) 0 var(--space-7);
   font-size: var(--fs-h1);
   text-transform: uppercase;
+  text-wrap: balance;
 }
 
-/* Плёнка: тёмная лента с перфорацией сверху и снизу */
-.strip {
-  --perf: repeating-linear-gradient(
-    to right,
-    transparent 0 10px,
-    var(--c-charcoal-500) 10px 22px,
-    transparent 22px 32px
-  );
-
-  display: grid;
-  gap: var(--space-2);
+.lead {
+  max-width: 40ch;
   margin: 0;
-  padding: var(--space-5) var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.grid {
+  display: grid;
+  gap: var(--space-8) var(--space-6);
+  margin: 0;
+  padding: 0;
   list-style: none;
-  background:
-    var(--perf) top var(--space-2) left 0 / 100% 8px no-repeat,
-    var(--perf) bottom var(--space-2) left 0 / 100% 8px no-repeat,
-    var(--c-charcoal-900);
 }
 
-@media (min-width: 600px) {
-  .strip {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (min-width: 1200px) {
-  .strip {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
-/* Кадр: вся карточка кликабельна через растянутую ссылку заголовка */
-.frame {
+/* Карточка: снимок, подпись к нему, номер раздела и анонс. Кликабельна целиком. */
+.card {
   position: relative;
   display: grid;
   align-content: start;
-  gap: var(--space-3);
-  min-height: 15rem;
-  padding: var(--space-5);
-  border: 1px solid var(--color-line);
-  background: var(--c-charcoal-700);
-  transition: border-color var(--dur-base) var(--ease-out);
+  gap: var(--space-5);
 }
 
-.frame:hover,
-.frame:focus-within {
-  border-color: var(--c-ivory-300);
+.figure {
+  margin: 0;
+}
+
+.frame {
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  background: var(--color-panel);
+}
+
+.frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.85) contrast(1.04);
+  transition:
+    transform var(--dur-reveal) var(--ease-out),
+    filter var(--dur-reveal) var(--ease-out);
+}
+
+.card:hover .frame img {
+  transform: scale(1.03);
+  filter: saturate(1) contrast(1.06);
+}
+
+/* Ссылки подписи (лицензия, страница файла) — над растянутой ссылкой карточки */
+.figure a {
+  position: relative;
+  z-index: 1;
+}
+
+.text {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr;
+  column-gap: var(--space-3);
+  row-gap: var(--space-3);
+  align-items: start;
 }
 
 .number {
+  grid-row: 1 / span 3;
   font-family: var(--font-display);
-  font-size: var(--fs-h1);
-  line-height: 1;
+  font-size: var(--fs-h2);
+  line-height: 0.85;
   color: var(--color-text-meta);
 }
 
 .title {
   font-size: var(--fs-h3);
+  line-height: var(--lh-heading);
+  text-transform: uppercase;
+  text-wrap: balance;
 }
 
 .link {
+  color: var(--color-text);
   text-decoration: none;
 }
 
@@ -90,52 +119,74 @@
   outline: none;
 }
 
-.frame:has(.link:focus-visible) {
+.card:has(.link:focus-visible) {
   outline: 2px solid var(--color-focus);
-  outline-offset: 3px;
+  outline-offset: var(--space-3);
 }
 
 .note {
+  max-width: 46ch;
   margin: 0;
-  font-size: var(--fs-caption);
   color: var(--color-text-muted);
 }
 
-/* Карта и хронология: компактный блок под плёнкой */
-.tools {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-6);
+.go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: start;
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--color-text);
 }
 
-@media (min-width: 600px) {
-  .tools {
+.go svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.card:hover .go svg {
+  transform: translateX(4px);
+}
+
+@media (min-width: 700px) {
+  .grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .frame {
+    aspect-ratio: 4 / 3;
   }
 }
 
-.tool {
-  display: grid;
-  gap: var(--space-1);
-  min-height: var(--tap-min);
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--color-line);
-  text-decoration: none;
-  transition: border-color var(--dur-base) var(--ease-out);
-}
+/* Десктоп: пары 7/5, 5/7, 7/5 из двенадцати колонок; у пары одна высота снимка */
+@media (min-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(12, 1fr);
+    row-gap: var(--space-9);
+  }
 
-.tool:hover {
-  border-color: var(--c-ivory-300);
-}
+  .card:nth-child(4n + 1),
+  .card:nth-child(4n + 4) {
+    grid-column: span 7;
+  }
 
-.toolTitle {
-  font-family: var(--font-display);
-  font-size: var(--fs-h3);
-  text-transform: uppercase;
-}
+  .card:nth-child(4n + 2),
+  .card:nth-child(4n + 3) {
+    grid-column: span 5;
+  }
 
-.toolNote {
-  font-family: var(--font-utility);
-  font-size: var(--fs-caption);
-  color: var(--color-text-meta);
+  .card:nth-child(4n + 1) .frame,
+  .card:nth-child(4n + 4) .frame {
+    aspect-ratio: 16 / 9;
+  }
+
+  .card:nth-child(4n + 2) .frame,
+  .card:nth-child(4n + 3) .frame {
+    aspect-ratio: 5 / 4;
+  }
 }

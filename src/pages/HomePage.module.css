@@ -34,12 +34,11 @@
 .title {
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--space-4);
   text-transform: none;
   font-size: inherit;
 }
 
-.kicker {
+.museum {
   font-size: var(--fs-h3);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -62,12 +61,9 @@
 }
 
 .prologue {
-  margin-top: var(--space-6);
+  max-width: 52ch;
+  margin: var(--space-6) 0 0;
   color: var(--color-text-muted);
-}
-
-.prologue p {
-  margin: 0;
 }
 
 .entrances {
@@ -88,4 +84,31 @@
   .content {
     padding-bottom: var(--space-9);
   }
+}
+
+/* Финал: выход в атлас; края сцены выше уже растворены в этом фоне */
+.finale {
+  background: var(--color-bg);
+}
+
+.finaleInner {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-5);
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-section) var(--page-gutter);
+}
+
+.finaleTitle {
+  max-width: 16ch;
+  font-size: var(--fs-h1);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.finaleText {
+  max-width: 52ch;
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
 }

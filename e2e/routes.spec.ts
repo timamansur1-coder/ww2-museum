@@ -59,8 +59,8 @@ test('шрифты Oswald, PT Serif и IBM Plex Mono загружаются ло
 test('клиентский переход из Hero в зал без перезагрузки', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => ((window as unknown as { marker: number }).marker = 1));
-  await page.getByRole('navigation', { name: 'Входы в залы' }).getByRole('link').first().click();
-  await expect(page).toHaveURL('/war');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Война 1939–1945: основное');
+  await page.getByRole('navigation', { name: 'Начать осмотр' }).getByRole('link').first().click();
+  await expect(page).toHaveURL('/map');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Карта и хронология');
   expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1);
 });
