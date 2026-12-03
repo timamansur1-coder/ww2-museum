@@ -344,3 +344,29 @@
   text-transform: uppercase;
   color: var(--color-text-meta);
 }
+
+/* Подложка под подписями поверх 3D: светлые грани макета не попадают под текст */
+.scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgb(10 10 9 / 0.86) 0%,
+    rgb(10 10 9 / 0.62) 28%,
+    rgb(10 10 9 / 0.18) 48%,
+    transparent 62%
+  );
+}
+
+@media (max-width: 899px) {
+  .scrim {
+    background: linear-gradient(
+      180deg,
+      rgb(10 10 9 / 0.9) 0%,
+      rgb(10 10 9 / 0.7) 34%,
+      rgb(10 10 9 / 0.2) 50%,
+      transparent 60%
+    );
+  }
+}

@@ -1,254 +1,206 @@
 import { CAMPAIGNS, SLIDE_LENGTH, SLIDE_START } from './timeline';
 
 /**
- * Условный 3D-макет «Пять решающих кампаний» (Этап 5.5): раскладка узлов, рельеф стола
- * и путь камеры. Без импорта three — модуль попадает и в тесты, и в ленивый чанк диорамы.
- * Узлы стоят по дуге в хронологическом порядке: это макет-экспозиция, а не карта.
+ * 3D-экспозиция «Пять решающих кампаний» (Этап 5.5): чистая модель без импорта three —
+ * она попадает и в тесты, и в ленивый чанк.
+ *
+ * Сцена — шесть «сцен на подиуме» в одной точке: общий план (рельефная карта с маяками)
+ * и пять отдельных диорам, каждая в своём масштабе. Сцены сменяются по очереди:
+ * текущая опускается под плоскость стола, следующая поднимается — в кадре всегда одна.
  */
 export type Vec3 = [x: number, y: number, z: number];
-type Rgb = [r: number, g: number, b: number];
 
-export interface DioramaNode {
-  id: (typeof CAMPAIGNS)[number]['id'];
-  at: Vec3;
-}
-
-export const NODES: readonly DioramaNode[] = [
-  { id: 'moscow', at: [-9, 0, 2] },
-  { id: 'midway', at: [-4.5, 0, -2.5] },
-  { id: 'stalingrad', at: [0, 0, 1.5] },
-  { id: 'kursk', at: [4.5, 0, -2] },
-  { id: 'normandy', at: [9, 0, 1.5] },
-];
-
-/** Размер стола диорамы и уровень воды: вода — одна плоскость, она заполняет все низины. */
-export const TABLE = { width: 44, depth: 26 };
-export const SEA = 0;
+/** 0 — общий план, 1…5 — диорамы кампаний в порядке CAMPAIGNS. */
+export const STAGES = CAMPAIGNS.length + 1;
+/** Глубина опускания сцены под стол: выше самой высокой модели (Спасская башня — 3,2). */
+export const SINK = 4;
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-const smoothstep = (a: number, b: number, x: number) => {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-const gauss = (d2: number, s: number) => Math.exp(-d2 / (s * s));
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const smoothstep = (a: number, b: number, x: number) => smooth(clamp01((x - a) / (b - a)));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/** Река у Сталинграда: ось русла (по dz) в зависимости от dx — излучина. */
-export const volgaZ = (dx: number) => -1.45 + 0.35 * Math.sin(dx * 0.7);
-
-/** Высота зоны узла в его локальных координатах (dx, dz). */
-function zoneHeight(id: DioramaNode['id'], dx: number, dz: number): number {
-  switch (id) {
-    case 'moscow':
-      // Заснеженная равнина: ровная площадка у стены, пологие холмы с лесом позади
-      return (
-        0.2 +
-        0.4 * gauss((dx + 1.7) ** 2 + (dz + 2.1) ** 2, 1.5) +
-        0.3 * gauss((dx - 2) ** 2 + (dz + 2.3) ** 2, 1.3)
-      );
-    case 'midway': {
-      // Океан, кольцевой риф и остров с взлётной полосой
-      const ar = Math.hypot(dx - 0.4, (dz + 0.9) * 1.2);
-      let h = -0.45 + 0.47 * gauss((ar - 1.25) ** 2, 0.26);
-      if (ar < 1.25) h = Math.max(h, -0.12);
-      const isl = 1 - (((dx - 0.45) / 0.85) ** 2 + ((dz + 0.6) / 0.28) ** 2);
-      if (isl > 0) h = Math.max(h, -0.1 + 0.18 * Math.min(1, isl * 3));
-      return h;
-    }
-    case 'stalingrad': {
-      // Высокий правый берег с городом, излучина Волги, низкий левый берег
-      const d = Math.abs(dz - volgaZ(dx));
-      const bank = dz > volgaZ(dx) ? 0.22 : 0.12;
-      return lerp(-0.45, bank, smoothstep(0.55, 0.95, d));
-    }
-    case 'kursk':
-      // Всхолмлённая степь
-      return 0.26 + 0.14 * Math.sin(dx * 1.1 + 0.6) * Math.cos(dz * 0.9);
-    case 'normandy': {
-      // Море → отмель → пляж → скальный уступ → плато
-      if (dz > 0.4) return lerp(0.04, -0.45, smoothstep(0.4, 1.7, dz));
-      const cliff = 1 - smoothstep(-0.35, 0.08, dz);
-      // Неровная кромка уступа: выступы и промоины вдоль берега
-      const rough = 0.1 * Math.sin(dx * 6) + 0.05 * Math.sin(dx * 13 + 1);
-      return lerp(0.04, 1.15, cliff) + rough * cliff * (1 - cliff) * 4;
-    }
-  }
-}
-
-const base = (x: number, z: number) =>
-  0.22 + 0.1 * Math.sin(x * 0.5) * Math.cos(z * 0.45) + 0.05 * Math.sin(x * 1.3 + z * 0.9);
-
-const ZONE = 2.8; // радиус влияния зоны узла (σ гауссова веса)
-const BASE_WEIGHT = 0.02;
-
-/** Смесь значений зон по весам расстояния до узлов; вдали от узлов — фон стола. */
-function blend<T>(
-  x: number,
-  z: number,
-  zone: (n: DioramaNode, dx: number, dz: number) => T,
-  far: T,
-  add: (acc: T, v: T, w: number) => T,
-  scale: (acc: T, k: number) => T,
-): T {
-  let acc = scale(far, BASE_WEIGHT);
-  let sum = BASE_WEIGHT;
-  for (const n of NODES) {
-    const dx = x - n.at[0];
-    const dz = z - n.at[2];
-    const w = gauss(dx * dx + dz * dz, ZONE);
-    if (w < 1e-4) continue;
-    acc = add(acc, zone(n, dx, dz), w);
-    sum += w;
-  }
-  return scale(acc, 1 / sum);
-}
-
-/** Высота стола диорамы в мировых координатах — по ней ставятся модели. */
-export function heightAt(x: number, z: number): number {
-  return blend(
-    x,
-    z,
-    (n, dx, dz) => zoneHeight(n.id, dx, dz),
-    base(x, z),
-    (a, v, w) => a + v * w,
-    (a, k) => a * k,
-  );
-}
-
-const hex = (h: number): Rgb => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
-const PAL = {
-  ground: hex(0x5a5c48),
-  snow: hex(0xcfc9bb),
-  sand: hex(0xc4b289),
-  seabed: hex(0x1d2a2c),
-  lagoon: hex(0x4a6660),
-  mud: hex(0x6f6555),
-  steppe: hex(0x958656),
-  grass: hex(0x5f6a45),
-  rock: hex(0x5f5a51),
-  rockLight: hex(0x8a8376),
-};
-
-function zoneColor(id: DioramaNode['id'], dx: number, dz: number, h: number): Rgb {
-  if (h < SEA - 0.2) return PAL.seabed;
-  switch (id) {
-    case 'moscow':
-      return PAL.snow;
-    case 'midway':
-      return h > SEA - 0.02 ? PAL.sand : PAL.lagoon;
-    case 'stalingrad':
-      return h < 0.15 ? PAL.mud : mixRgb(PAL.mud, PAL.snow, 0.35);
-    case 'kursk':
-      return mixRgb(PAL.steppe, PAL.grass, 0.5 + 0.5 * Math.sin(dx * 2.3 + dz * 1.7));
-    case 'normandy':
-      return dz > -0.05 ? PAL.sand : PAL.grass;
-  }
-}
-
-const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [
-  lerp(a[0], b[0], t),
-  lerp(a[1], b[1], t),
-  lerp(a[2], b[2], t),
-];
-
-/** Цвет стола (sRGB 0…1): зона узла, на крутых склонах — камень. */
-export function terrainColor(x: number, z: number): Rgb {
-  const c = blend<Rgb>(
-    x,
-    z,
-    (n, dx, dz) => zoneColor(n.id, dx, dz, zoneHeight(n.id, dx, dz)),
-    heightAt(x, z) < SEA - 0.2 ? PAL.seabed : PAL.ground,
-    (a, v, w) => [a[0] + v[0] * w, a[1] + v[1] * w, a[2] + v[2] * w],
-    (a, k) => [a[0] * k, a[1] * k, a[2] * k],
-  );
-  const e = 0.08;
-  const slope =
-    Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) /
-    (2 * e);
-  // Скала — горизонтальными пластами: светлые и тёмные слои по высоте
-  const h = heightAt(x, z);
-  const rock = mixRgb(PAL.rock, PAL.rockLight, 0.5 + 0.5 * Math.sin(h * 32));
-  return mixRgb(c, rock, smoothstep(0.6, 1.4, slope));
-}
-
-/** Точка на дне или на суше (без учёта воды) в локальных координатах узла i. */
-export function bedAt(i: number, dx: number, dz: number): Vec3 {
-  const n = NODES[i] as DioramaNode;
-  return [dx, heightAt(n.at[0] + dx, n.at[2] + dz), dz];
-}
-
-/** Точка на поверхности стола (на воде — на её уровне) в локальных координатах узла i. */
-export function onGround(i: number, dx: number, dz: number, lift = 0): Vec3 {
-  const n = NODES[i] as DioramaNode;
-  return [dx, Math.max(SEA, heightAt(n.at[0] + dx, n.at[2] + dz)) + lift, dz];
-}
 
 /** Середина окна кампании i на шкале 0…1 — туда прокручивает переключатель (start + 8). */
 export const nodeCenter = (i: number) => (SLIDE_START + i * SLIDE_LENGTH + 8) / 100;
 
-const OVERVIEW = { pos: [0, 15, 19] as Vec3, target: [0, 0, 0] as Vec3 };
-const CLOSE = { radius: 3.9, height: 2.1 };
-const FAR = { radius: 10, height: 7.5 };
-
-const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [
-  lerp(a[0], b[0], t),
-  lerp(a[1], b[1], t),
-  lerp(a[2], b[2], t),
+// Порядок сцен по прокрутке: общий план → 5 кампаний → снова общий план (выход сцены)
+const SEQUENCE = [0, 1, 2, 3, 4, 5, 0];
+const BOUNDARIES = [
+  ...CAMPAIGNS.map((_, i) => (SLIDE_START + i * SLIDE_LENGTH) / 100),
+  0.92, // метка exit таймлайна
 ];
-const smooth = (t: number) => t * t * (3 - 2 * t);
-// Ракурс облёта: у каждого узла свой азимут, камера постепенно обходит макет
-const azimuth = (i: number) => -0.6 + i * 0.3;
+const HALF = 0.03; // половина смены: столько уходит старая сцена и столько поднимается новая
 
-/** Камера при «макро-наезде» на узел i (или отъезде: k = 0 — вплотную, 1 — дальний план). */
-function orbit(i: number, k: number, center: Vec3): Vec3 {
-  const a = azimuth(i);
-  const r = lerp(CLOSE.radius, FAR.radius, k);
-  return [
-    center[0] + Math.sin(a) * r,
-    lerp(CLOSE.height, FAR.height, k),
-    center[2] + Math.cos(a) * r,
-  ];
+/** Текущий отрезок прокрутки: какая сцена на подиуме и где мы внутри отрезка (0…1). */
+function segmentAt(p: number) {
+  let k = 0;
+  while (k < BOUNDARIES.length && p >= (BOUNDARIES[k] as number)) k++;
+  const from = k === 0 ? 0 : (BOUNDARIES[k - 1] as number);
+  const to = k < BOUNDARIES.length ? (BOUNDARIES[k] as number) : 1;
+  return { k, stage: SEQUENCE[k] as number, from, to, t: clamp01((p - from) / (to - from)) };
 }
 
-// Точка взгляда — над моделью узла (своя высота у каждой: Спасская башня выше танков);
-// макет оказывается в нижней части кадра, под подписями
-const AIM_Y = [0.95, 0.4, 0.5, 0.3, 0.75];
-const aim = (at: Vec3, y: number): Vec3 => [at[0], at[1] + y, at[2]];
-const aimY = (i: number) => AIM_Y[i] ?? 0.5;
+/**
+ * Подъём сцен (0 — под столом, 1 — на месте) при прогрессе p. Ненулевой — не больше одной:
+ * уходящая сцена опускается до границы окна, новая поднимается после неё.
+ */
+export function stageRise(p: number): number[] {
+  const rise = Array.from({ length: STAGES }, () => 0);
+  const { k, stage, from, to } = segmentAt(p);
+  let r = 1;
+  if (k > 0) r = Math.min(r, smoothstep(from, from + HALF, p));
+  if (k < BOUNDARIES.length) r = Math.min(r, 1 - smoothstep(to - HALF, to, p));
+  rise[stage] = r;
+  return rise;
+}
 
-/** Положение камеры и точка взгляда для прогресса сцены p (0…1). */
-export function cameraAt(p: number): { pos: Vec3; target: Vec3 } {
-  const last = NODES.length - 1;
-  const first = NODES[0] as DioramaNode;
-  const end = NODES[last] as DioramaNode;
-  if (p <= nodeCenter(0)) {
-    // Вход: общий план макета → наезд на первую кампанию
-    const t = smooth(clamp01(p / nodeCenter(0)));
-    return {
-      pos: mix(OVERVIEW.pos, orbit(0, 0, first.at), t),
-      target: mix(OVERVIEW.target, aim(first.at, aimY(0)), t),
-    };
-  }
-  if (p >= nodeCenter(last)) {
-    // Выход: отъезд с последней кампании на общий план
-    const t = smooth(clamp01((p - nodeCenter(last)) / (1 - nodeCenter(last))));
-    return {
-      pos: mix(orbit(last, 0, end.at), OVERVIEW.pos, t),
-      target: mix(aim(end.at, aimY(last)), OVERVIEW.target, t),
-    };
-  }
-  // Перелёт между соседними узлами: середина пути — дальний план, у узла — вплотную
-  const i = Math.min(last - 1, Math.floor((p - nodeCenter(0)) / (SLIDE_LENGTH / 100)));
-  const s = clamp01((p - nodeCenter(i)) / (nodeCenter(i + 1) - nodeCenter(i)));
-  const a = (NODES[i] as DioramaNode).at;
-  const b = (NODES[i + 1] as DioramaNode).at;
-  const center = mix(a, b, smooth(s));
-  const k = Math.sin(Math.PI * s);
-  const pos = orbit(i, k, center);
-  // Азимут плавно переходит к следующему узлу
-  const next = orbit(i + 1, k, center);
+/** Ракурс сцены: точка взгляда, радиус/высота/азимут облёта — в начале и в конце отрезка. */
+interface Pose {
+  target: Vec3;
+  radius: [number, number];
+  height: [number, number];
+  azimuth: [number, number];
+}
+
+// Внутри окна камера медленно наезжает (radius уменьшается) и чуть обходит макет
+const POSES: Pose[] = [
+  { target: [0, 0, 0.2], radius: [7.4, 7], height: [6.8, 6.3], azimuth: [0, 0.06] }, // общий план
+  { target: [0.4, 1.5, -0.8], radius: [12.5, 10.5], height: [3.4, 2.9], azimuth: [-0.55, -0.32] }, // Москва
+  { target: [0, 0.35, 0], radius: [11.5, 9.5], height: [4, 3.2], azimuth: [0.55, 0.8] }, // Мидуэй
+  { target: [0, 1, -0.3], radius: [10.5, 8.8], height: [3.8, 3.1], azimuth: [-0.35, -0.12] }, // Сталинград
+  { target: [0, 0.2, 0], radius: [8.5, 6.4], height: [4.6, 3.5], azimuth: [0.45, 0.22] }, // Курск
+  { target: [0, 1.3, -0.4], radius: [12, 10.2], height: [3.9, 3.3], azimuth: [0.5, 0.28] }, // Нормандия
+];
+
+/** Положение камеры и точка взгляда при прогрессе p. На границе окон сцена под столом — там камера переставляется. */
+export function cameraAt(p: number): { pos: Vec3; target: Vec3; stage: number } {
+  const { stage, t } = segmentAt(p);
+  const pose = POSES[stage] as Pose;
+  const s = smooth(t);
+  const r = lerp(pose.radius[0], pose.radius[1], s);
+  const a = lerp(pose.azimuth[0], pose.azimuth[1], s);
+  const [tx, ty, tz] = pose.target;
   return {
-    pos: mix(pos, next, smooth(s)),
-    target: aim(center, lerp(aimY(i), aimY(i + 1), smooth(s))),
+    pos: [tx + Math.sin(a) * r, lerp(pose.height[0], pose.height[1], s), tz + Math.cos(a) * r],
+    target: [tx, ty, tz],
+    stage,
   };
 }
+
+// ── Общий план: рельефная карта ──────────────────────────────────────────────────────────
+
+/** Окно карты: от Ла-Манша до Мидуэя (долготы к востоку от 180° — со сдвигом +360°). */
+export const MAP_WINDOW = { west: -20, east: 200, south: 5, north: 72 };
+const MAP_K = 0.04;
+const MAP_LAT_STRETCH = 1.3; // равнопромежуточная проекция сплющивает высокие широты
+
+/** Долгота в окне карты: западное полушарие за 180° — продолжение к востоку. */
+export const unwrapLon = (lon: number) => (lon < -30 ? lon + 360 : lon);
+
+/** Проекция (долгота, широта) → (x, z) стола общего плана. */
+export function project(lon: number, lat: number): [x: number, z: number] {
+  const midLon = (MAP_WINDOW.west + MAP_WINDOW.east) / 2;
+  const midLat = (MAP_WINDOW.south + MAP_WINDOW.north) / 2;
+  return [(unwrapLon(lon) - midLon) * MAP_K, -(lat - midLat) * MAP_K * MAP_LAT_STRETCH];
+}
+
+type Pt = [number, number];
+
+/** Отсечение кольца прямоугольником (Сазерленд — Ходжман); пустой результат — кольцо вне окна. */
+export function clipRing(ring: Pt[], w: number, e: number, s: number, n: number): Pt[] {
+  const edges: [(p: Pt) => boolean, (a: Pt, b: Pt) => Pt][] = [
+    [(p) => p[0] >= w, (a, b) => [w, a[1] + ((b[1] - a[1]) * (w - a[0])) / (b[0] - a[0])]],
+    [(p) => p[0] <= e, (a, b) => [e, a[1] + ((b[1] - a[1]) * (e - a[0])) / (b[0] - a[0])]],
+    [(p) => p[1] >= s, (a, b) => [a[0] + ((b[0] - a[0]) * (s - a[1])) / (b[1] - a[1]), s]],
+    [(p) => p[1] <= n, (a, b) => [a[0] + ((b[0] - a[0]) * (n - a[1])) / (b[1] - a[1]), n]],
+  ];
+  let out = ring;
+  for (const [inside, cut] of edges) {
+    const input = out;
+    out = [];
+    input.forEach((cur, i) => {
+      const prev = input[(i + input.length - 1) % input.length] as Pt;
+      if (inside(cur)) {
+        if (!inside(prev)) out.push(cut(prev, cur));
+        out.push(cur);
+      } else if (inside(prev)) out.push(cut(prev, cur));
+    });
+    if (out.length === 0) return [];
+  }
+  return out;
+}
+
+// ── Рельефы диорам (локальные координаты сцены, y — вверх) ───────────────────────────────
+
+/** Края подиума уходят под стол: рельеф сцены растворяется в плоскости и тумане. */
+const rim = (x: number, z: number, rx: number, rz: number) =>
+  1 - smoothstep(0.75, 1, Math.hypot(x / rx, z / rz));
+
+/** Москва: заснеженная площадь перед стеной, бруствер на переднем плане. */
+export function moscowGround(x: number, z: number) {
+  const berm = 0.16 * Math.exp(-(((z - 2.6) / 0.22) ** 2)) * (1 - smoothstep(4, 5.5, Math.abs(x)));
+  const drift = 0.04 * Math.sin(x * 1.7 + z * 0.9) + 0.03 * Math.sin(x * 4.1 - z * 2.3);
+  return (0.12 + berm + drift) * rim(x, z, 7.5, 6) - 0.05;
+}
+
+/** Ось Волги у Сталинграда (z как функция x): река перед высоким правым берегом. */
+export const volgaZ = (x: number) => 2.4 + 0.25 * Math.sin(x * 0.45);
+
+/** Сталинград: высокий берег, обрыв к Волге. */
+export function stalingradGround(x: number, z: number) {
+  const bank = 0.55 * (1 - smoothstep(volgaZ(x) - 1.1, volgaZ(x) - 0.3, z));
+  const river = -0.35 * smoothstep(volgaZ(x) - 0.3, volgaZ(x) + 0.1, z);
+  const uneven = 0.03 * Math.sin(x * 2.3) * Math.cos(z * 1.9);
+  return (0.08 + bank + river + uneven) * rim(x, z, 8, 6.5) - 0.05;
+}
+
+type Seg = [Pt, Pt];
+
+/** Курск: три эшелонированные линии траншей зигзагом (локальные x, z). */
+export const KURSK_TRENCHES: Pt[][] = [0.6, 1.6, 2.6].map((z0, line) =>
+  Array.from({ length: 13 }, (_, k): Pt => [
+    -4.2 + k * 0.7,
+    z0 + (k % 2 ? 0.22 : -0.1) + line * 0.05,
+  ]),
+);
+
+const segments = (line: Pt[]): Seg[] => line.slice(1).map((b, k) => [line[k] as Pt, b]);
+const KURSK_SEGMENTS = KURSK_TRENCHES.flatMap(segments);
+
+function distToSeg(x: number, z: number, [a, b]: Seg) {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const t = clamp01(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz));
+  return Math.hypot(x - (a[0] + t * dx), z - (a[1] + t * dz));
+}
+
+/** Курск: пересечённая степь, траншеи врезаны в рельеф (ров и бруствер). */
+export function kurskGround(x: number, z: number) {
+  const hills =
+    0.22 * Math.sin(x * 0.55 + 0.4) * Math.cos(z * 0.5) + 0.08 * Math.sin(x * 1.6 - z * 1.1);
+  let d = Infinity;
+  for (const s of KURSK_SEGMENTS) d = Math.min(d, distToSeg(x, z, s));
+  const trench =
+    -0.16 * (1 - smoothstep(0.03, 0.07, d)) + 0.05 * Math.exp(-(((d - 0.11) / 0.04) ** 2));
+  return (0.3 + hills + trench) * rim(x, z, 8, 6.5) - 0.05;
+}
+
+/** Нормандия: море → пляж → отвесный уступ (≈ 30 м) → плато. Уступ — по линии z = CLIFF_Z. */
+export const CLIFF_Z = -0.6;
+export function normandyGround(x: number, z: number) {
+  const edge = CLIFF_Z + 0.18 * Math.sin(x * 1.3) + 0.08 * Math.sin(x * 3.7);
+  const cliff = 1 - smoothstep(edge - 0.08, edge + 0.22, z);
+  // Скальная фактура уступа: несколько частот, сильнее всего на самом склоне
+  const rock =
+    (0.12 * Math.sin(x * 9 + z * 5) +
+      0.07 * Math.sin(x * 23 - z * 7) +
+      0.04 * Math.sin(x * 47 + 1)) *
+    cliff *
+    (1 - cliff) *
+    4;
+  const beach = 0.08 * (1 - smoothstep(0.8, 2.2, z)) - 0.25 * smoothstep(1.4, 2.6, z);
+  return (lerp(beach, 2.0, cliff) + rock) * rim(x, z, 8, 7) - 0.05;
+}
+
+/** Уровень воды диорам — чуть выше стола. */
+export const WATER_Y = 0.02;

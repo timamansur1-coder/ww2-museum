@@ -1,13 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { cameraAt, heightAt, NODES, nodeCenter, SEA, volgaZ } from './diorama';
+import {
+  cameraAt,
+  CLIFF_Z,
+  clipRing,
+  kurskGround,
+  KURSK_TRENCHES,
+  nodeCenter,
+  normandyGround,
+  project,
+  stageRise,
+  STAGES,
+  stalingradGround,
+  volgaZ,
+  WATER_Y,
+} from './diorama';
 import { activeCampaign, CAMPAIGNS } from './timeline';
 
 const dist = (a: readonly number[], b: readonly number[]) =>
   Math.hypot(...a.map((v, i) => v - (b[i] ?? 0)));
 
-describe('диорама «Пять решающих кампаний»', () => {
-  it('узлы — по одному на кампанию, в том же порядке', () => {
-    expect(NODES.map((n) => n.id)).toEqual(CAMPAIGNS.map((c) => c.id));
+describe('экспозиция «Пять решающих кампаний»', () => {
+  it('сцен — общий план и по одной на кампанию', () => {
+    expect(STAGES).toBe(CAMPAIGNS.length + 1);
   });
 
   it('активная кампания: до первой — нет, дальше — по окнам слайдов', () => {
@@ -17,42 +31,68 @@ describe('диорама «Пять решающих кампаний»', () => 
     expect(activeCampaign(1)).toBe(CAMPAIGNS.length - 1);
   });
 
-  it('в середине окна кампании камера смотрит на её узел вплотную, между узлами — отъезжает', () => {
-    NODES.forEach((node, i) => {
-      const { pos, target } = cameraAt(nodeCenter(i));
-      expect(dist(target, node.at)).toBeLessThan(1);
-      expect(dist(pos, node.at)).toBeLessThan(8);
+  it('в середине окна кампании на подиуме только её диорама, в начале — карта', () => {
+    expect(stageRise(0)).toEqual([1, 0, 0, 0, 0, 0]);
+    CAMPAIGNS.forEach((_, i) => {
+      const rise = stageRise(nodeCenter(i));
+      expect(rise[i + 1]).toBe(1);
+      expect(rise.filter((r) => r > 0)).toHaveLength(1);
+      expect(cameraAt(nodeCenter(i)).stage).toBe(i + 1);
     });
-    for (let i = 0; i < NODES.length - 1; i++) {
-      const mid = cameraAt((nodeCenter(i) + nodeCenter(i + 1)) / 2);
-      expect(dist(mid.pos, mid.target)).toBeGreaterThan(
-        dist(cameraAt(nodeCenter(i)).pos, cameraAt(nodeCenter(i)).target),
-      );
+    expect(stageRise(1)[0]).toBe(1); // выход сцены — снова общий план
+  });
+
+  it('в кадре никогда не две сцены сразу: старая уходит под стол, затем поднимается новая', () => {
+    for (let k = 0; k <= 2000; k++) {
+      expect(stageRise(k / 2000).filter((r) => r > 0).length).toBeLessThanOrEqual(1);
     }
   });
 
-  it('путь камеры непрерывен: без скачков на всей прокрутке', () => {
-    let prev = cameraAt(0).pos;
-    for (let k = 1; k <= 1000; k++) {
-      const { pos } = cameraAt(k / 1000);
-      expect(dist(pos, prev)).toBeLessThan(0.5);
-      prev = pos;
+  it('камера переставляется только когда подиум пуст; внутри окна путь плавный', () => {
+    let prev = cameraAt(0);
+    for (let k = 1; k <= 2000; k++) {
+      const p = k / 2000;
+      const cur = cameraAt(p);
+      if (dist(cur.pos, prev.pos) > 0.1) {
+        const empty = (q: number) => stageRise(q).every((r) => r < 0.05);
+        expect(empty(p) || empty((k - 1) / 2000)).toBe(true);
+      }
+      prev = cur;
     }
   });
 
-  it('рельеф стола: вода у Мидуэя, Волга у Сталинграда, море и уступ в Нормандии, суша под стеной Кремля', () => {
-    const h = (i: number, dx: number, dz: number) => {
-      const n = NODES[i];
-      if (!n) throw new Error('нет узла');
-      return heightAt(n.at[0] + dx, n.at[2] + dz);
-    };
-    expect(h(0, 0, -0.3)).toBeGreaterThan(SEA + 0.1); // Кремлёвская стена
-    expect(h(1, -1.35, 0.75)).toBeLessThan(SEA - 0.2); // авианосец — в океане
-    expect(h(1, 0.45, -0.6)).toBeGreaterThan(SEA); // остров с полосой
-    expect(h(2, 0, volgaZ(0))).toBeLessThan(SEA - 0.2); // русло Волги
-    expect(h(2, -0.15, 0.05)).toBeGreaterThan(SEA + 0.1); // берег с городом
-    expect(h(3, 0, -0.45)).toBeGreaterThan(SEA + 0.1); // степь под Курском
-    expect(h(4, 0, 1.4)).toBeLessThan(SEA); // катера — на воде
-    expect(h(4, 0, -0.7)).toBeGreaterThan(h(4, 0, 0.25) + 0.6); // уступ над пляжем
+  it('карта: Мидуэй за 180° — к востоку от Москвы, Нормандия — к западу; Москва севернее Сталинграда', () => {
+    const moscow = project(37.62, 55.75);
+    const midway = project(-177.37, 28.21);
+    const normandy = project(-0.87, 49.37);
+    const stalingrad = project(44.52, 48.71);
+    expect(midway[0]).toBeGreaterThan(moscow[0]);
+    expect(normandy[0]).toBeLessThan(moscow[0]);
+    expect(moscow[1]).toBeLessThan(stalingrad[1]); // север — дальше от зрителя (−z)
+  });
+
+  it('отсечение кольца окном карты', () => {
+    const square: [number, number][] = [
+      [-10, -10],
+      [10, -10],
+      [10, 10],
+      [-10, 10],
+    ];
+    const cut = clipRing(square, 0, 20, 0, 20);
+    expect(cut.length).toBeGreaterThanOrEqual(4);
+    cut.forEach(([x, y]) => {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(y).toBeGreaterThanOrEqual(0);
+    });
+    expect(clipRing(square, 30, 40, 30, 40)).toEqual([]);
+  });
+
+  it('рельефы: Волга ниже воды у высокого берега, уступ Нормандии над пляжем, траншеи врезаны', () => {
+    expect(stalingradGround(0, volgaZ(0) + 0.5)).toBeLessThan(WATER_Y);
+    expect(stalingradGround(0, -1)).toBeGreaterThan(WATER_Y + 0.4);
+    expect(normandyGround(0, CLIFF_Z - 1)).toBeGreaterThan(normandyGround(0, 0.6) + 1.5);
+    expect(normandyGround(0, 3)).toBeLessThan(WATER_Y);
+    const [x, z] = KURSK_TRENCHES[1]?.[4] ?? [0, 0];
+    expect(kurskGround(x, z)).toBeLessThan(kurskGround(x, z + 0.4) - 0.08);
   });
 });
