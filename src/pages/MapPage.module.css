@@ -79,11 +79,18 @@
 }
 
 .swatch {
+  display: grid;
   flex: none;
-  width: 22px;
-  height: 14px;
+  place-items: center;
+  width: 32px;
+  height: 22px;
   border: 1px solid var(--color-line);
-  opacity: 0.85;
+}
+
+.swatch img {
+  display: block;
+  height: 14px;
+  outline: 1px solid rgb(0 0 0 / 0.5);
 }
 
 .legendNote {
