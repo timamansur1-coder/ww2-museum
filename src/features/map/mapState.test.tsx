@@ -72,11 +72,27 @@ describe('шкала атласа', () => {
     expect(hasLocation(EVENTS[2] as WarEvent)).toBe(false);
   });
 
-  it('узоры флагов: плитка 16×16 RGBA и CSS-образец для каждого держателя', () => {
+  it('узоры флагов: плитка RGBA и CSS-образец для каждого держателя', () => {
     for (const h of HOLDERS) {
-      expect(patternTile(h).data).toHaveLength(16 * 16 * 4);
-      expect(swatch(h)).toMatch(/^repeating-linear-gradient/);
+      const tile = patternTile(h);
+      expect(tile.data).toHaveLength(tile.width * tile.height * 4);
+      expect(swatch(h)).toMatch(
+        h.dir === 'flag' ? /^url\("data:image\/svg/ : /^repeating-linear-gradient/,
+      );
     }
+  });
+
+  it('флаг Германии: угол — поле, центр — крест, точка на круге вне креста — белая', () => {
+    const germany = HOLDERS.find((h) => h.id === 'germany');
+    if (germany?.dir !== 'flag') throw new Error('нет флага Германии');
+    const { data, width } = patternTile(germany);
+    const px = (x: number, y: number) => [
+      ...data.slice((y * width + x) * 4, (y * width + x) * 4 + 3),
+    ];
+    expect(px(0, 0)).toEqual([0x8a, 0x3a, 0x31]);
+    expect(px(40, 40)).toEqual([0x2e, 0x2d, 0x29]);
+    // пустая клетка (1, 0) сетки креста внутри круга
+    expect(px(42, 32)).toEqual([0xcf, 0xc8, 0xb8]);
   });
 });
 
