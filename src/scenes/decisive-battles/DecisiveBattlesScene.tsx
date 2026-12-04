@@ -6,6 +6,7 @@ import { useMotion } from '../../features/motion/MotionProvider';
 import { SceneBoundary } from '../../features/motion/SceneBoundary';
 import { useScene } from '../../features/motion/useScene';
 import { formatDateRange } from '../../utils/formatDate';
+import { hasWebGL, ThreeFailed } from '../webgl';
 import { ArtDefs, ForegroundArt, InfantryArt, RidgeArt, SkyArt, VehiclesArt } from './art';
 import styles from './DecisiveBattlesScene.module.css';
 import { buildDecisiveBattles, CAMPAIGNS, DECISIVE_BATTLES_ID } from './timeline';
@@ -45,29 +46,6 @@ const selectCampaign = (i: number) =>
     )
     ?.click();
 
-/**
- * Аппаратный WebGL2. Проверка typeof WebGL2RenderingContext не годится: в headless-браузере
- * тип есть, а контекст программный (SwiftShader, llvmpipe) — 3D там рисует процессор
- * и тормозит прокрутку, поэтому такие среды, включая e2e, получают 2D-кадр.
- */
-let webgl: boolean | undefined;
-function hasWebGL() {
-  if (webgl === undefined) {
-    try {
-      const gl = document
-        .createElement('canvas')
-        .getContext('webgl2', { failIfMajorPerformanceCaveat: true });
-      const info = gl?.getExtension('WEBGL_debug_renderer_info');
-      const renderer = info ? String(gl?.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-      webgl = !!gl && !/swiftshader|llvmpipe|software/i.test(renderer);
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    } catch {
-      webgl = false;
-    }
-  }
-  return webgl;
-}
-
 interface FrameProps {
   variant: 'animated' | 'static';
   ref?: Ref<HTMLElement>;
@@ -77,12 +55,6 @@ interface FrameProps {
   dark?: boolean;
   /** 3D не поднялось (чанк или WebGL): вернуть SVG-кадр */
   onFail?: () => void;
-}
-
-/** Запасной кадр границы: сообщает о сбое 3D, сам ничего не рисует */
-function Fail({ onFail }: { onFail: (() => void) | undefined }) {
-  useEffect(() => onFail?.(), [onFail]);
-  return null;
 }
 
 /** CSS по умолчанию — статичная композиция (слои на месте); анимацию задаёт таймлайн. */
@@ -122,7 +94,7 @@ function DecisiveBattlesFrame({ variant, ref, three, dark, onFail }: FrameProps)
         </div>
         {three && (
           // Сбой WebGL или загрузки чанка не трогает сцену: возвращается SVG-кадр
-          <SceneBoundary fallback={<Fail onFail={onFail} />}>
+          <SceneBoundary fallback={<ThreeFailed onFail={onFail} />}>
             <Suspense fallback={null}>
               <Diorama3D
                 markers={MARKERS}

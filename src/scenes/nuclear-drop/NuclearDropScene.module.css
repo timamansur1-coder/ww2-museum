@@ -227,3 +227,60 @@
   margin-bottom: var(--space-5);
   color: var(--color-text-muted);
 }
+
+/*
+ * 3D-макет (Этап 5.6): пока грузится — тёмный фон без чертежа; холст плавно проявляется.
+ * Чертёж скрыт через visibility (его части остаются целями таймлайна); затемнение под титром — нет.
+ */
+.dark {
+  background: var(--color-bg);
+}
+
+.dark > [data-part]:not([data-part='dim']) {
+  visibility: hidden;
+}
+
+.diorama {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 700ms var(--ease-out);
+}
+
+.diorama::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, transparent 55%, var(--color-bg) 100%);
+}
+
+.three .diorama {
+  opacity: 1;
+}
+
+/* Подложка под титром внизу слева: светлое облако не попадает под текст */
+.scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgb(10 10 9 / 0.88) 0%,
+    rgb(10 10 9 / 0.6) 26%,
+    rgb(10 10 9 / 0.15) 46%,
+    transparent 58%
+  );
+}
+
+.stamp3d {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--page-gutter);
+  z-index: 1;
+  font-family: var(--font-utility);
+  font-size: var(--fs-label);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--color-text-meta);
+}

@@ -1,10 +1,25 @@
-import { useId, useRef, type CSSProperties, type Ref } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Ref,
+} from 'react';
 import { Button } from '../../components/ui/Button';
 import { useMotion } from '../../features/motion/MotionProvider';
+import { SceneBoundary } from '../../features/motion/SceneBoundary';
 import { useScene } from '../../features/motion/useScene';
+import { hasWebGL, ThreeFailed } from '../webgl';
 import { CLOUD_LAYERS, PlaneArt } from './art';
 import styles from './NuclearDropScene.module.css';
 import { buildNuclearDrop, NUCLEAR_DROP_ID } from './timeline';
+
+// three и @react-three/fiber — только в этом ленивом чанке
+const loadDrop3D = () => import('./NuclearDrop3D');
+const NuclearDrop3D = lazy(loadDrop3D);
 
 // Тексты сцены — нейтральное описание экспозиции, без новых исторических утверждений.
 // Даты — из задания владельца (Этап 2); источники — в главах «Хиросима» и «Нагасаки» зала.
@@ -13,18 +28,25 @@ const TEXT = {
   title: 'Атомная эра',
   note: 'Зал «Ядерный проект»: от открытия деления ядра и Манхэттенского проекта до атомных бомбардировок Хиросимы и Нагасаки и начала ядерной эпохи.',
   description:
-    'Вступительная сцена зала «Ядерный проект». Условная графика тонкими чертёжными линиями: силуэт четырёхмоторного бомбардировщика с инверсионным следом, пунктирная траектория падения, одна вспышка, грибовидное облако и кольцо ударной волны над схемой земли. Изображение символическое и не воспроизводит фотографии.',
+    'Вступительная сцена зала «Ядерный проект». Условная графика тонкими чертёжными линиями: силуэт четырёхмоторного бомбардировщика с инверсионным следом, пунктирная траектория падения, одна вспышка, грибовидное облако и кольцо ударной волны над схемой земли. В браузерах с WebGL вместо чертежа показан объёмный условный макет города: рукава реки в дельте с мостами, низкие кварталы и здание с куполом у реки; над целым макетом пролетает силуэт самолёта без опознавательных знаков, по пунктиру падает объект, одна мягкая вспышка, поднимается облако и расходится кольцо. Разрушения не показаны. Изображение символическое и не воспроизводит фотографии.',
   cta: 'Войти в зал «Ядерный проект»',
 };
 
 interface FrameProps {
   variant: 'animated' | 'static';
   ref?: Ref<HTMLElement>;
+  /** Ленивый 3D-слой (только анимированный вариант) */
+  three?: { running: boolean; narrow: boolean } | undefined;
+  /** Будет 3D: чертёж скрыт с первого кадра, до загрузки — тёмный фон */
+  dark?: boolean;
+  /** 3D не поднялось или потерян контекст WebGL: вернуть чертёж */
+  onFail?: () => void;
 }
 
 /** Разметка сцены. По умолчанию CSS рисует статичный кадр 4; анимацию задаёт таймлайн. */
-function NuclearDropFrame({ variant, ref }: FrameProps) {
+function NuclearDropFrame({ variant, ref, three, dark, onFail }: FrameProps) {
   const titleId = useId();
+  const [ready, setReady] = useState(false);
   return (
     <section
       ref={ref}
@@ -34,7 +56,10 @@ function NuclearDropFrame({ variant, ref }: FrameProps) {
       data-variant={variant}
     >
       <p className="visually-hidden">{TEXT.description}</p>
-      <div className={styles.stage} aria-hidden="true">
+      <div
+        className={`${styles.stage} ${dark ? styles.dark : ''} ${ready ? styles.three : ''}`}
+        aria-hidden="true"
+      >
         <div className={styles.grid} data-part="grid">
           <span className={styles.stamp}>Условная схема · не фотография</span>
         </div>
@@ -80,6 +105,20 @@ function NuclearDropFrame({ variant, ref }: FrameProps) {
           </svg>
         </div>
         <div className={styles.flash} data-part="flash" />
+        {three && onFail && (
+          // Сбой WebGL или загрузки чанка не трогает сцену: возвращается чертёж
+          <SceneBoundary fallback={<ThreeFailed onFail={onFail} />}>
+            <Suspense fallback={null}>
+              <NuclearDrop3D
+                running={three.running}
+                narrow={three.narrow}
+                onReady={() => setReady(true)}
+                onFail={onFail}
+              />
+            </Suspense>
+          </SceneBoundary>
+        )}
+        {/* Затемнение под титром — и над 3D-холстом */}
         <div className={styles.dim} data-part="dim" />
       </div>
       <div className={styles.caption} data-part="caption">
@@ -96,14 +135,53 @@ function NuclearDropFrame({ variant, ref }: FrameProps) {
   );
 }
 
-/** Сцена «Атомная эра» на главной (D2-01; Этап 5.6 заменит её 3D-сценой). При reduced motion — статичный кадр. */
+/**
+ * Сцена «Атомная эра» на главной (D2-01). При аппаратном WebGL2 — 3D-макет (Этап 5.6),
+ * иначе и при reduced motion — чертёж. Таймлайн один и тот же: он ведёт и титр, и 3D.
+ */
 export function NuclearDropScene() {
   const { reduced, lenis } = useMotion();
   const scope = useRef<HTMLElement>(null);
   useScene(NUCLEAR_DROP_ID, scope, () => {
     if (scope.current) return buildNuclearDrop(scope.current, lenis);
   });
-  return <NuclearDropFrame ref={scope} variant={reduced ? 'static' : 'animated'} />;
+  // Модуль грузится сразу, монтируется за экран до секции; кадры — только пока секция на экране
+  const [three, setThree] = useState<{ running: boolean; narrow: boolean }>();
+  const [failed, setFailed] = useState(false);
+  const use3D = !reduced && !failed && hasWebGL();
+  useEffect(() => {
+    const el = scope.current;
+    if (!use3D || !el) return;
+    loadDrop3D().catch(() => setFailed(true));
+    const narrow = () => window.innerWidth < 700;
+    let onScreen = false;
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting)
+          setThree((prev) => prev ?? { running: onScreen, narrow: narrow() });
+      },
+      { rootMargin: '100% 0px' },
+    );
+    const visible = new IntersectionObserver(([entry]) => {
+      onScreen = !!entry?.isIntersecting;
+      setThree((prev) => (prev ? { running: onScreen, narrow: narrow() } : prev));
+    });
+    near.observe(el);
+    visible.observe(el);
+    return () => {
+      near.disconnect();
+      visible.disconnect();
+    };
+  }, [use3D]);
+  return (
+    <NuclearDropFrame
+      ref={scope}
+      variant={reduced ? 'static' : 'animated'}
+      three={use3D ? three : undefined}
+      dark={use3D}
+      onFail={() => setFailed(true)}
+    />
+  );
 }
 
 /** Статичный кадр 4 с титром кадра 5: для reduced motion и для SceneBoundary. */
