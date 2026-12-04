@@ -11,7 +11,8 @@ import styles from './DecisiveBattlesScene.module.css';
 import { buildDecisiveBattles, CAMPAIGNS, DECISIVE_BATTLES_ID } from './timeline';
 
 // three и @react-three/fiber — только в этом ленивом чанке
-const Diorama3D = lazy(() => import('./Diorama3D'));
+const loadDiorama = () => import('./Diorama3D');
+const Diorama3D = lazy(loadDiorama);
 
 // События кампаний; в production — только проверенные (как selectPublished)
 const PUBLISHED = new Map(
@@ -72,10 +73,20 @@ interface FrameProps {
   ref?: Ref<HTMLElement>;
   /** Ленивый 3D-слой поверх SVG-кадра (только анимированный вариант) */
   three?: { running: boolean; narrow: boolean } | undefined;
+  /** Будет 3D: SVG скрыт с первого кадра, до загрузки — тёмный фон, без промелькивания гравюры */
+  dark?: boolean;
+  /** 3D не поднялось (чанк или WebGL): вернуть SVG-кадр */
+  onFail?: () => void;
+}
+
+/** Запасной кадр границы: сообщает о сбое 3D, сам ничего не рисует */
+function Fail({ onFail }: { onFail: (() => void) | undefined }) {
+  useEffect(() => onFail?.(), [onFail]);
+  return null;
 }
 
 /** CSS по умолчанию — статичная композиция (слои на месте); анимацию задаёт таймлайн. */
-function DecisiveBattlesFrame({ variant, ref, three }: FrameProps) {
+function DecisiveBattlesFrame({ variant, ref, three, dark, onFail }: FrameProps) {
   const titleId = useId();
   const [ready, setReady] = useState(false);
   return (
@@ -88,7 +99,10 @@ function DecisiveBattlesFrame({ variant, ref, three }: FrameProps) {
     >
       <p className="visually-hidden">{TEXT.description}</p>
       <ArtDefs />
-      <div className={`${styles.stage} ${ready ? styles.three : ''}`} aria-hidden="true">
+      <div
+        className={`${styles.stage} ${dark ? styles.dark : ''} ${ready ? styles.three : ''}`}
+        aria-hidden="true"
+      >
         <div className={styles.sky} data-part="sky">
           <SkyArt className={styles.svg} />
         </div>
@@ -107,8 +121,8 @@ function DecisiveBattlesFrame({ variant, ref, three }: FrameProps) {
           <ForegroundArt className={styles.svg} />
         </div>
         {three && (
-          // Сбой WebGL или загрузки чанка не трогает сцену: остаётся SVG-кадр
-          <SceneBoundary fallback={null}>
+          // Сбой WebGL или загрузки чанка не трогает сцену: возвращается SVG-кадр
+          <SceneBoundary fallback={<Fail onFail={onFail} />}>
             <Suspense fallback={null}>
               <Diorama3D
                 markers={MARKERS}
@@ -193,9 +207,13 @@ export function DecisiveBattlesScene() {
   // 3D: нет reduced motion, есть WebGL; модуль грузится за экран до секции,
   // кадры рисуются, только пока секция на экране (дальше модуль не размонтируется — пауза)
   const [three, setThree] = useState<{ running: boolean; narrow: boolean }>();
+  const [failed, setFailed] = useState(false);
+  const use3D = !reduced && !failed && hasWebGL();
   useEffect(() => {
     const el = scope.current;
-    if (reduced || !el || !hasWebGL()) return;
+    if (!use3D || !el) return;
+    // Чанк — сразу, не дожидаясь подхода к секции: к прокрутке до неё он уже в кэше
+    loadDiorama().catch(() => setFailed(true));
     const narrow = () => window.innerWidth < 700;
     // Последнее значение видимости: наблюдатели срабатывают в любом порядке,
     // и загрузка не должна стартовать с running: false, если секция уже на экране
@@ -217,12 +235,14 @@ export function DecisiveBattlesScene() {
       near.disconnect();
       visible.disconnect();
     };
-  }, [reduced]);
+  }, [use3D]);
   return (
     <DecisiveBattlesFrame
       ref={scope}
       variant={reduced ? 'static' : 'animated'}
-      three={reduced ? undefined : three}
+      three={use3D ? three : undefined}
+      dark={use3D}
+      onFail={() => setFailed(true)}
     />
   );
 }

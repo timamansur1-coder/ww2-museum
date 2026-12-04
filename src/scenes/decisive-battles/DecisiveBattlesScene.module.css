@@ -334,6 +334,15 @@
   opacity: 1;
 }
 
+/* Пока грузится 3D — тёмный плейсхолдер в цвет фона вместо гравюры и градиента */
+.dark {
+  background: var(--color-bg);
+}
+
+.dark > [data-part] {
+  visibility: hidden;
+}
+
 .three > [data-part] {
   visibility: hidden;
   transition: visibility 0s 700ms;
