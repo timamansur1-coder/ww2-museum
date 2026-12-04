@@ -1,40 +1,22 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import {
-  AdditiveBlending,
-  CanvasTexture,
   BufferGeometry,
-  IcosahedronGeometry,
-  type InstancedMesh,
+  type Group,
   Line,
   LineDashedMaterial,
-  type Group,
   type Material,
   type Mesh,
   MathUtils,
-  MeshStandardMaterial,
-  Object3D,
   PMREMGenerator,
-  type PointLight,
-  type Sprite,
   Vector3,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {
-  BAY_Z,
-  bridges,
-  BURST,
-  cameraAt,
-  cityBlocks,
-  DOME,
-  pairs,
-  RELEASE,
-  RIVERS,
-  stateAt,
-} from './drop3d';
+import { Cloud, Dust, Flash, Shock } from './Blast';
+import { C, CityModel } from './CityModel';
+import { BURST, cameraAt, type DropState, RELEASE, stateAt } from './drop3d';
 import styles from './NuclearDropScene.module.css';
 import { NUCLEAR_DROP_ID } from './timeline';
 
@@ -45,18 +27,6 @@ import { NUCLEAR_DROP_ID } from './timeline';
  * вспышка, затем поднимается облако и расходится кольцо. Всё — функция прогресса прокрутки (drop3d.ts),
  * поэтому прокрутка назад возвращает то же состояние.
  */
-
-/** Палитра музея — та же, что у диорам 5.5 */
-const C = {
-  black: '#0a0a09',
-  graphite: '#2a2824',
-  graphiteDeep: '#181715',
-  bronze: '#c8b896',
-  ivory: '#efe8d8',
-  sea: '#12304d',
-  cloud: '#b8ae9b',
-  warm: '#ffd9a0',
-};
 
 const progress = () => ScrollTrigger.getById(NUCLEAR_DROP_ID)?.animation?.progress() ?? 0;
 
@@ -73,112 +43,6 @@ function Reflections() {
   }, [gl]);
   useEffect(() => () => target.dispose(), [target]);
   return <primitive object={target.texture} attach="environment" />;
-}
-
-// ── Макет: стол, вода, кварталы, мосты, здание с куполом ─────────────────────────────────
-
-const BLOCKS = cityBlocks();
-const BRIDGES = bridges();
-const SEGMENTS = RIVERS.flatMap((r) =>
-  pairs(r.path).map(([a, b]) => {
-    return {
-      x: (a[0] + b[0]) / 2,
-      z: (a[1] + b[1]) / 2,
-      // Чуть длиннее отрезка: стыки рукавов без щелей
-      length: Math.hypot(b[0] - a[0], b[1] - a[1]) + r.width,
-      width: r.width,
-      angle: -Math.atan2(b[1] - a[1], b[0] - a[0]),
-    };
-  }),
-);
-
-function Water() {
-  return (
-    <meshPhysicalMaterial
-      color={C.sea}
-      roughness={0.3}
-      metalness={0}
-      specularIntensity={0.04}
-      envMapIntensity={0.5}
-    />
-  );
-}
-
-function Blocks() {
-  const ref = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const o = new Object3D();
-    BLOCKS.forEach((b, i) => {
-      o.position.set(b.x, b.h / 2, b.z);
-      o.scale.set(b.w, b.h, b.d);
-      o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-  }, []);
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, BLOCKS.length]} castShadow receiveShadow>
-      <boxGeometry />
-      <meshStandardMaterial color={C.bronze} roughness={0.5} metalness={0.45} />
-    </instancedMesh>
-  );
-}
-
-/** Условное здание с куполом у реки: корпус, барабан, купол — без деталей реального здания */
-function DomeHall() {
-  return (
-    <group position={[DOME[0], 0, DOME[1]]} rotation-y={0.35}>
-      <mesh position-y={0.11} castShadow receiveShadow>
-        <boxGeometry args={[0.36, 0.22, 0.26]} />
-        <meshStandardMaterial color={C.ivory} roughness={0.6} metalness={0.2} />
-      </mesh>
-      <mesh position-y={0.27} castShadow>
-        <cylinderGeometry args={[0.075, 0.075, 0.1, 24]} />
-        <meshStandardMaterial color={C.ivory} roughness={0.6} metalness={0.2} />
-      </mesh>
-      <mesh position-y={0.32} castShadow>
-        <sphereGeometry args={[0.075, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color={C.bronze} roughness={0.35} metalness={0.7} />
-      </mesh>
-    </group>
-  );
-}
-
-function Model() {
-  return (
-    <group>
-      {/* Стол макета в бронзовой раме */}
-      <mesh position-y={-0.32} receiveShadow>
-        <boxGeometry args={[16.4, 0.5, 12.4]} />
-        <meshStandardMaterial color={C.bronze} roughness={0.38} metalness={0.55} />
-      </mesh>
-      <mesh position-y={-0.1} receiveShadow>
-        <boxGeometry args={[16, 0.2, 12]} />
-        <meshStandardMaterial color={C.graphite} roughness={0.9} metalness={0.1} />
-      </mesh>
-      {/* Залив на юге */}
-      <mesh position={[0, 0.004, (BAY_Z + 6) / 2]} receiveShadow>
-        <boxGeometry args={[16, 0.01, 6 - BAY_Z]} />
-        <Water />
-      </mesh>
-      {SEGMENTS.map((s, i) => (
-        <mesh key={i} position={[s.x, 0.005, s.z]} rotation-y={s.angle} receiveShadow>
-          <boxGeometry args={[s.length, 0.012, s.width]} />
-          <Water />
-        </mesh>
-      ))}
-      {BRIDGES.map((b, i) => (
-        <mesh key={i} position={[b.x, 0.03, b.z]} rotation-y={b.angle} castShadow receiveShadow>
-          <boxGeometry args={[b.length, 0.025, 0.07]} />
-          <meshStandardMaterial color={C.bronze} roughness={0.4} metalness={0.6} />
-        </mesh>
-      ))}
-      <Blocks />
-      <DomeHall />
-    </group>
-  );
 }
 
 // ── Самолёт, след, пунктир, объект ───────────────────────────────────────────────────────
@@ -222,7 +86,17 @@ function Plane() {
 const START_X = -9;
 const TRAIL_POINTS = 64;
 
-function Flight() {
+/** Состояние сцены на этот кадр: считается один раз и раздаётся слоям через ref */
+function useDropState() {
+  const state = useRef<DropState | null>(null);
+  // Приоритет -1: раньше остальных useFrame этого кадра
+  useFrame(() => {
+    state.current = stateAt(progress());
+  }, -1);
+  return state;
+}
+
+function Flight({ state }: { state: RefObject<DropState | null> }) {
   const plane = useRef<Group>(null);
   const trail = useRef<Mesh>(null);
   const object = useRef<Mesh>(null);
@@ -248,7 +122,8 @@ function Flight() {
     [dashed],
   );
   useFrame(() => {
-    const s = stateAt(progress());
+    const s = state.current;
+    if (!s) return;
     const p = plane.current;
     if (p) {
       p.position.x = s.plane.x;
@@ -294,167 +169,7 @@ function Flight() {
       <primitive ref={line} object={dashed} />
       <mesh ref={object} rotation-z={Math.PI / 2}>
         <capsuleGeometry args={[0.035, 0.09, 4, 12]} />
-        <meshStandardMaterial color={C.graphiteDeep} roughness={0.5} metalness={0.6} />
-      </mesh>
-    </>
-  );
-}
-
-// ── Вспышка, облако, кольцо ──────────────────────────────────────────────────────────────
-
-/** Клуб облака: гладкая сфера с мягко «вспученной» поверхностью */
-function puffGeometry(seed: number) {
-  // Общие вершины слиты: сдвиг и нормали у соседних граней совпадают — без граней и щелей
-  const ico = new IcosahedronGeometry(1, 4);
-  ico.deleteAttribute('normal');
-  ico.deleteAttribute('uv');
-  const g = mergeVertices(ico);
-  ico.dispose();
-  const pos = g.getAttribute('position');
-  const v = new Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const n =
-      Math.sin(v.x * 4.1 + seed) * Math.sin(v.y * 3.7 + seed * 2) * Math.sin(v.z * 4.3 + seed * 3);
-    v.multiplyScalar(1 + 0.12 * n);
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
-/** Клубы шапки облака: [x, y, z, радиус] относительно её центра */
-const CAP: readonly [number, number, number, number][] = [
-  [0, 0.15, 0, 0.75],
-  ...Array.from({ length: 9 }, (_, i): [number, number, number, number] => {
-    const a = (i / 9) * Math.PI * 2;
-    return [Math.cos(a) * 0.85, (i % 2) * 0.12, Math.sin(a) * 0.85, 0.5 + (i % 3) * 0.06];
-  }),
-  [0.25, 0.55, -0.1, 0.5],
-  [-0.3, 0.5, 0.2, 0.45],
-];
-/** Клубы ствола и юбки у основания: [y, радиус] */
-const STEM: readonly [number, number][] = [
-  [0.15, 0.55],
-  [0.55, 0.4],
-  [0.95, 0.33],
-  [1.35, 0.3],
-  [1.75, 0.3],
-  [2.15, 0.32],
-];
-const STEM_HEIGHT = 2.6;
-
-function Burst() {
-  const glow = useRef<Sprite>(null);
-  const light = useRef<PointLight>(null);
-  const cloud = useRef<Group>(null);
-  const cap = useRef<Group>(null);
-  const ring = useRef<Mesh>(null);
-  // Одна форма клуба; разнообразие — поворотом каждого клуба
-  const puff = useMemo(() => puffGeometry(1.7), []);
-  // Мягкое пятно вспышки: радиальный градиент без резкого края
-  const halo = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-      g.addColorStop(0, 'rgba(255,240,215,1)');
-      g.addColorStop(0.25, 'rgba(255,217,160,0.55)');
-      g.addColorStop(1, 'rgba(255,217,160,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 128, 128);
-    }
-    return new CanvasTexture(canvas);
-  }, []);
-  // Один материал на все клубы: прозрачность и отсвет меняются разом
-  const cloudMat = useMemo(
-    () =>
-      new MeshStandardMaterial({
-        color: C.cloud,
-        emissive: C.warm,
-        roughness: 1,
-        metalness: 0,
-        transparent: true,
-        depthWrite: false,
-      }),
-    [],
-  );
-  useEffect(
-    () => () => {
-      puff.dispose();
-      halo.dispose();
-      cloudMat.dispose();
-    },
-    [puff, halo, cloudMat],
-  );
-  useFrame(() => {
-    const s = stateAt(progress());
-    if (glow.current) {
-      glow.current.visible = s.flash > 0.001;
-      glow.current.scale.setScalar(1 + s.flash * 9);
-      (glow.current.material as Material).opacity = s.flash;
-    }
-    if (light.current) light.current.intensity = s.flash * 120;
-    const c = cloud.current;
-    if (c) {
-      c.visible = s.cloud > 0.001;
-      // Ствол растёт вверх, шапка поднимается и раскрывается
-      c.scale.set(0.35 + 0.65 * s.cloud, 0.05 + 0.95 * s.cloud, 0.35 + 0.65 * s.cloud);
-      // Материал у клубов общий; тёплый отсвет внутри — в первые мгновения, затем ровный серо-бежевый
-      const mat = (c.children[0] as Mesh | undefined)?.material as MeshStandardMaterial | undefined;
-      if (mat) {
-        mat.opacity = Math.min(1, s.cloud * 5) * 0.94;
-        mat.emissiveIntensity = 0.5 * (1 - s.cloud);
-      }
-    }
-    if (cap.current) cap.current.scale.setScalar(0.4 + 0.6 * s.cloud);
-    if (ring.current) {
-      ring.current.scale.setScalar(7 * s.ring.scale);
-      ring.current.visible = s.ring.opacity > 0.001;
-      (ring.current.material as Material).opacity = 0.55 * s.ring.opacity;
-    }
-  });
-  return (
-    <>
-      <sprite ref={glow} position={BURST}>
-        <spriteMaterial map={halo} transparent blending={AdditiveBlending} depthWrite={false} />
-      </sprite>
-      <pointLight
-        ref={light}
-        position={BURST}
-        color={C.warm}
-        distance={14}
-        decay={1.6}
-        intensity={0}
-      />
-      <group ref={cloud} position={[BURST[0], 0, BURST[2]]}>
-        {STEM.map(([y, r], i) => (
-          <mesh
-            key={i}
-            geometry={puff}
-            material={cloudMat}
-            position-y={y}
-            rotation={[i, i * 2, 0]}
-            scale={r}
-          />
-        ))}
-        <group ref={cap} position-y={STEM_HEIGHT + 0.4}>
-          {CAP.map(([x, y, z, r], i) => (
-            <mesh
-              key={i}
-              geometry={puff}
-              material={cloudMat}
-              position={[x, y, z]}
-              rotation={[i * 1.3, i, 0]}
-              scale={[r, r * 0.8, r]}
-            />
-          ))}
-        </group>
-      </group>
-      <mesh ref={ring} position={[BURST[0], 0.04, BURST[2]]} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[0.9, 1, 128]} />
-        <meshBasicMaterial color={C.ivory} transparent depthWrite={false} />
+        <meshStandardMaterial color={C.graphite} roughness={0.5} metalness={0.6} />
       </mesh>
     </>
   );
@@ -514,6 +229,24 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+function Scene({ narrow }: { narrow: boolean }) {
+  const state = useDropState();
+  return (
+    <>
+      <CityModel />
+      <Flight state={state} />
+      <Flash state={state} />
+      <Shock state={state} />
+      <Dust state={state} count={narrow ? 1200 : 2600} />
+      <Cloud state={state} counts={narrow ? CLOUD_NARROW : CLOUD_WIDE} />
+    </>
+  );
+}
+
+/** Частиц облака: столб, шапка, юбка (на узком экране — вдвое меньше) */
+const CLOUD_WIDE = [1500, 2600, 600] as const;
+const CLOUD_NARROW = [750, 1300, 300] as const;
+
 interface Props {
   /** Секция у экрана: вне его кадры не рисуются */
   running: boolean;
@@ -565,9 +298,7 @@ export default function NuclearDrop3D({ running, narrow, onReady, onFail }: Prop
         <directionalLight color={C.ivory} intensity={1.6} position={[-5, 5, -8]} />
         <Rig running={running} />
         <FirstFrame onReady={onReady} />
-        <Model />
-        <Flight />
-        <Burst />
+        <Scene narrow={narrow} />
       </Canvas>
       <div className={styles.scrim} aria-hidden="true" />
       <span className={styles.stamp3d}>Условный макет · не фотография</span>
