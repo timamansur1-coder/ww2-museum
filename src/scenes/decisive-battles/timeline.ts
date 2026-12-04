@@ -126,8 +126,17 @@ export function buildDecisiveBattles(scope: HTMLElement, lenis: RefObject<Lenis 
     if (live && c) live.textContent = `Кампания ${now + 1} из ${CAMPAIGNS.length}: ${c.name}`;
   });
 
-  // Выход: ссылка в зал «Война»
+  // Выход: ссылка в зал «Война»; переключатель гаснет — иначе он уезжает вместе с секцией
+  // поверх начала следующей сцены
   span('cta', { opacity: 0, y: 16 }, { opacity: 1, y: 0 }, 92, 100);
+  span('switcher', { opacity: 1 }, { opacity: 0 }, 92, 96);
+  // Погасший переключатель получил фокус с клавиатуры — вернуться к окну, где он виден
+  const switcher = scope.querySelector('[data-part="switcher"]');
+  const showSwitcher = () => {
+    if (tl.progress() > 0.92) scrollToProgress(tl, lenis, 88);
+  };
+  switcher?.addEventListener('focusin', showSwitcher);
+  cleanups.push(() => switcher?.removeEventListener('focusin', showSwitcher));
 
   cleanups.push(revealOnFocus(scope.querySelector('[data-part="cta"]'), tl, lenis));
   return () => cleanups.forEach((off) => off());

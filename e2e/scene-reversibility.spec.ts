@@ -286,6 +286,21 @@ test.describe('сцена decisive-battles: переключатель камп�
   });
 });
 
+test.describe('сцена decisive-battles: переключатель на выходе', () => {
+  test('гаснет к концу сцены (не наезжает на «Атомную эру») и возвращается при прокрутке назад', async ({
+    page,
+  }) => {
+    await openHome(page);
+    const { start, distance } = await sceneRange(page, BATTLES);
+    const nav = page.locator('[data-part="switcher"]');
+    const opacity = () => nav.evaluate((el) => Number(getComputedStyle(el).opacity));
+    await scrollTo(page, start + distance);
+    await expect.poll(opacity).toBeLessThan(OPACITY);
+    await scrollTo(page, start + 0.5 * distance);
+    await expect.poll(opacity).toBeGreaterThan(1 - OPACITY);
+  });
+});
+
 test.describe('две закреплённые сцены подряд', () => {
   test('пины не пересекаются, проход вперёд и назад через обе сцены обратим', async ({ page }) => {
     test.setTimeout(120_000);

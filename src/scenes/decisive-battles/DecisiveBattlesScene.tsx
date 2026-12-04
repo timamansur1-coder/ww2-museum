@@ -148,7 +148,7 @@ function DecisiveBattlesFrame({ variant, ref, three, dark, onFail }: FrameProps)
       </div>
       {variant === 'animated' && (
         // Переключатель: кнопка прокручивает к середине окна кампании; отметку ведёт таймлайн
-        <nav className={styles.switcher} aria-label="Переключатель кампаний">
+        <nav className={styles.switcher} aria-label="Переключатель кампаний" data-part="switcher">
           {CAMPAIGNS.map((c, i) => (
             <button
               key={c.id}
