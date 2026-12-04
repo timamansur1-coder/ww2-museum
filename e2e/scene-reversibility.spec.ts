@@ -264,7 +264,10 @@ test.describe('сцена decisive-battles: переключатель камп�
     await scrollTo(page, start);
     const switcher = page.getByRole('navigation', { name: 'Переключатель кампаний' });
     await expect(switcher.getByRole('button')).toHaveCount(5);
-    await switcher.getByRole('button', { name: 'Показать кампанию: Курск' }).click();
+    // С клавиатуры: Tab-фокус на кнопке и Enter
+    const kursk = switcher.getByRole('button', { name: 'Показать кампанию: Курск' });
+    await kursk.focus();
+    await page.keyboard.press('Enter');
     // Середина окна кампании 3: старт 12 + 16·3 + 8 = 68% длины сцены
     await expect
       .poll(() => page.evaluate(() => window.scrollY))
@@ -276,6 +279,10 @@ test.describe('сцена decisive-battles: переключатель камп�
       .locator('[data-part="slide-3"]')
       .evaluate((el) => Number(getComputedStyle(el).opacity));
     expect(slide3).toBeGreaterThan(1 - OPACITY);
+    // Скринридеру: нажатая кнопка и объявление о смене кампании
+    await expect(kursk).toHaveAttribute('aria-pressed', 'true');
+    await expect(switcher.getByRole('button', { pressed: true })).toHaveCount(1);
+    await expect(page.locator('[data-live]')).toHaveText('Кампания 4 из 5: Курская битва');
   });
 });
 

@@ -64,3 +64,18 @@ test('клиентский переход из Hero в зал без перез�
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Карта и хронология');
   expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1);
 });
+
+test('переход между страницами открывает новую сверху, а с #якорем — у якоря', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('footer').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  await page.locator('footer a[href="/figures"]').click();
+  await expect(page).toHaveURL('/figures');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  await page.goto('/');
+  // Ссылка из подписи сцены может быть скрыта таймлайном — клик напрямую по событию
+  await page.locator('a[href="/war#campaign-kursk"]').dispatchEvent('click');
+  await expect(page).toHaveURL('/war#campaign-kursk');
+  await expect(page.locator('#campaign-kursk')).toBeInViewport();
+});

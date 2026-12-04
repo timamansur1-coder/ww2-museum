@@ -1,6 +1,7 @@
-import { lazy, Suspense, type ComponentType } from 'react';
+import { lazy, Suspense, useLayoutEffect, type ComponentType } from 'react';
 import { Navigate, Outlet, useLocation, useMatches, type RouteObject } from 'react-router';
 import { PageShell, type HallTheme } from '../components/layout/PageShell';
+import { useMotion } from '../features/motion/MotionProvider';
 import HomePage from '../pages/HomePage';
 import NotFoundPage from '../pages/NotFoundPage';
 import { RouteErrorBoundary } from './ErrorBoundary';
@@ -18,6 +19,16 @@ interface RouteHandle {
 
 function RootLayout() {
   const matches = useMatches();
+  const { pathname, hash } = useLocation();
+  const { lenis } = useMotion();
+  // Новая страница — сверху. С #якорем прокручивает useHashScroll; смена ?query (карта) не сбрасывает.
+  // force: остановленный Lenis (открыт диалог) иначе пропускает scrollTo
+  useLayoutEffect(() => {
+    if (hash) return;
+    if (lenis.current) lenis.current.scrollTo(0, { immediate: true, force: true });
+    else window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- только при смене страницы
+  }, [pathname]);
   const theme = (matches.at(-1)?.handle as RouteHandle | undefined)?.theme ?? 'home';
   return (
     <PageShell theme={theme}>
