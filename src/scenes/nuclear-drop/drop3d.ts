@@ -354,5 +354,5 @@ export function fireSpots() {
       y: h.h + h.roof * 0.6,
       d: Math.hypot(h.x - HYPO[0], h.z - HYPO[1]),
     }))
-    .filter((s) => s.d < FIRE_R && s.d > 0.25 && rnd() < 0.16);
+    .filter((s) => s.d < FIRE_R && s.d > 0.35 && rnd() < 0.3);
 }

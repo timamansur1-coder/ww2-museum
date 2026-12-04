@@ -15,6 +15,7 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Cloud, Dust, Flash, Shock } from './Blast';
+import { Fires } from './Fires';
 import { C, CityModel } from './CityModel';
 import { BURST, cameraAt, type DropState, RELEASE, stateAt } from './drop3d';
 import styles from './NuclearDropScene.module.css';
@@ -229,7 +230,7 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-function Scene({ narrow }: { narrow: boolean }) {
+function Scene({ narrow, running }: { narrow: boolean; running: boolean }) {
   const state = useDropState();
   return (
     <>
@@ -239,6 +240,7 @@ function Scene({ narrow }: { narrow: boolean }) {
       <Shock state={state} />
       <Dust state={state} count={narrow ? 1200 : 2600} />
       <Cloud state={state} counts={narrow ? CLOUD_NARROW : CLOUD_WIDE} />
+      <Fires state={state} running={running} />
     </>
   );
 }
@@ -298,7 +300,7 @@ export default function NuclearDrop3D({ running, narrow, onReady, onFail }: Prop
         <directionalLight color={C.ivory} intensity={1.6} position={[-5, 5, -8]} />
         <Rig running={running} />
         <FirstFrame onReady={onReady} />
-        <Scene narrow={narrow} />
+        <Scene narrow={narrow} running={running} />
       </Canvas>
       <div className={styles.scrim} aria-hidden="true" />
       <span className={styles.stamp3d}>Условный макет · не фотография</span>
