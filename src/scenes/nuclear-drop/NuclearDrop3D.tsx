@@ -1,4 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
@@ -461,25 +462,53 @@ function Burst() {
 
 // ── Камера и холст ───────────────────────────────────────────────────────────────────────
 
-function Rig() {
+/**
+ * Кадры по требованию (frameloop="demand"): макет неподвижен, пока стоит прокрутка, —
+ * перерисовываем, только когда меняется прогресс сцены или камера ещё доезжает до цели.
+ * Иначе холст занимал бы видеокарту каждый кадр и отнимал плавность у прокрутки страницы.
+ */
+function Rig({ running }: { running: boolean }) {
   const look = useRef(new Vector3());
   const goal = useRef(new Vector3());
+  const invalidate = useThree((st) => st.invalidate);
+  useEffect(() => {
+    if (!running) return;
+    let last = -1;
+    const tick = () => {
+      const p = progress();
+      if (p !== last) {
+        last = p;
+        invalidate();
+      }
+    };
+    gsap.ticker.add(tick);
+    invalidate();
+    return () => gsap.ticker.remove(tick);
+  }, [running, invalidate]);
   useFrame((state, delta) => {
     const { pos, target } = cameraAt(progress());
     const cam = state.camera;
-    cam.position.x = MathUtils.damp(cam.position.x, pos[0], 3, delta);
-    cam.position.y = MathUtils.damp(cam.position.y, pos[1], 3, delta);
-    cam.position.z = MathUtils.damp(cam.position.z, pos[2], 3, delta);
-    look.current.lerp(goal.current.set(...target), 1 - Math.exp(-3 * delta));
+    // delta после паузы бывает большим — без ограничения камера прыгала бы в цель
+    const dt = Math.min(delta, 0.05);
+    cam.position.x = MathUtils.damp(cam.position.x, pos[0], 3, dt);
+    cam.position.y = MathUtils.damp(cam.position.y, pos[1], 3, dt);
+    cam.position.z = MathUtils.damp(cam.position.z, pos[2], 3, dt);
+    look.current.lerp(goal.current.set(...target), 1 - Math.exp(-3 * dt));
     cam.lookAt(look.current);
+    const moving =
+      cam.position.distanceToSquared(new Vector3(...pos)) > 1e-5 ||
+      look.current.distanceToSquared(goal.current) > 1e-5;
+    if (moving) state.invalidate();
   });
   return null;
 }
 
+/** Сигнал «3D готово» — после второго кадра: шейдеры собраны, кадр нарисован. */
 function FirstFrame({ onReady }: { onReady: () => void }) {
   const frames = useRef(0);
-  useFrame(() => {
+  useFrame((state) => {
     frames.current += 1;
+    if (frames.current < 2) state.invalidate();
     if (frames.current === 2) onReady();
   });
   return null;
@@ -502,12 +531,15 @@ export default function NuclearDrop3D({ running, narrow, onReady, onFail }: Prop
       <Canvas
         dpr={[1, 1.5]}
         shadows="percentage"
-        frameloop={running ? 'always' : 'never'}
+        frameloop={running ? 'demand' : 'never'}
         camera={{ fov: narrow ? 58 : 36, near: 0.1, far: 80, position: start.pos }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         scene={{ environmentIntensity: 0.35 }}
         onCreated={({ camera, gl }) => {
           camera.lookAt(...start.target);
+          // Тени отбрасывает только неподвижный макет: карта теней считается один раз
+          gl.shadowMap.autoUpdate = false;
+          gl.shadowMap.needsUpdate = true;
           gl.domElement.addEventListener('webglcontextlost', onFail, { once: true });
         }}
       >
@@ -531,7 +563,7 @@ export default function NuclearDrop3D({ running, narrow, onReady, onFail }: Prop
           shadow-camera-far={30}
         />
         <directionalLight color={C.ivory} intensity={1.6} position={[-5, 5, -8]} />
-        <Rig />
+        <Rig running={running} />
         <FirstFrame onReady={onReady} />
         <Model />
         <Flight />
