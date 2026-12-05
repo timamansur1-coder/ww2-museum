@@ -28,7 +28,7 @@ const mix3 = (a: Vec3, b: Vec3, t: number): Vec3 => [
 /** Точка на земле под вспышкой (условно — юго-восточнее Т-образного моста и здания с куполом) */
 export const HYPO: P2 = [0.9, -0.07];
 /** Вспышка над макетом и основание облака */
-export const BURST: Vec3 = [HYPO[0], 1.5, HYPO[1]];
+export const BURST: Vec3 = [HYPO[0], 2.1, HYPO[1]];
 /** Высота полёта и точка сброса */
 export const FLIGHT_Y = 4.6;
 export const RELEASE: Vec3 = [-0.4, FLIGHT_Y, HYPO[1]];
@@ -37,7 +37,21 @@ export const SHOCK_MAX = 7.5;
 /** Радиус зоны, где после фронта появляются очаги пожаров */
 export const FIRE_R = 2.4;
 /** Наибольшая сила света вспышки (кандела three): пропорциональна flash, предел — при FLASH_PEAK */
-export const LIGHT_MAX = 60;
+export const LIGHT_MAX = 90;
+/** Радиус зоны, где часть малоэтажных крыш оседает после прохода фронта */
+export const SETTLE_R = 1.8;
+
+// ── Облако (те же формулы — в CLOUD_VERT, Blast.tsx) ─────────────────────────────────────
+/** Высота шапки к концу роста и наибольший размер частицы шапки */
+export const CAP_TOP = 7.2;
+export const CAP_PART = 1.6;
+/** Высота шапки, радиус кольца тора и радиус его сечения при росте g 0…1 */
+export const capHeight = (g: number) => mix(BURST[1], CAP_TOP, g);
+export const capRing = (g: number) => mix(0.25, 2.1, g);
+export const capTube = (g: number) => mix(0.2, 1.1, g);
+/** Верх облака и его полуширина (с половиной размера частицы) */
+export const cloudTop = (g: number) => capHeight(g) + capTube(g) * 0.75 + CAP_PART / 2;
+export const cloudHalfWidth = (g: number) => capRing(g) + capTube(g) + CAP_PART / 2;
 
 export interface DropState {
   plane: { x: number; opacity: number };
@@ -60,6 +74,8 @@ export interface DropState {
   /** Очаги пожаров и дым, 0…1 (каждый очаг ещё ждёт прохода фронта — fireLit) */
   fire: number;
   smoke: number;
+  /** Оседание крыш в зоне SETTLE_R, 0…1 (каждый дом ещё ждёт прохода фронта — settleAt) */
+  settle: number;
 }
 
 export function stateAt(p: number): DropState {
@@ -85,7 +101,7 @@ export function stateAt(p: number): DropState {
     shock: {
       radius: SHOCK_MAX * easeOut(front),
       ring: Math.min(phase(p, 47, 49), 1 - phase(p, 62, 78)),
-      dome: Math.min(phase(p, 47, 49), 1 - phase(p, 50, 60)),
+      dome: Math.min(phase(p, 47, 49), 1 - phase(p, 51, 64)),
     },
     dust: Math.min(phase(p, 48, 52), 1 - 0.6 * phase(p, 75, 95)),
     cloud: ease(phase(p, 52, 88)),
@@ -93,12 +109,17 @@ export function stateAt(p: number): DropState {
     glow: Math.min(phase(p, 50, 56), 1 - 0.75 * phase(p, 60, 90)),
     fire: ease(phase(p, 58, 80)),
     smoke: ease(phase(p, 62, 92)),
+    settle: ease(phase(p, 48, 58)),
   };
 }
 
 /** Яркость очага на расстоянии d от HYPO: горит, только когда фронт прошёл его (как в шейдере) */
 export const fireLit = (d: number, s: DropState) =>
   s.fire * Math.min(1, Math.max(0, (s.shock.radius - d) / 0.5));
+
+/** Доля оседания дома на расстоянии d от HYPO: только после прохода фронта */
+export const settleAt = (d: number, s: DropState) =>
+  s.settle * Math.min(1, Math.max(0, (s.shock.radius - d) / 0.4));
 
 /** Цвет вспышки: тёплый белый #fff6e0 → янтарный #ff9d3b по warmth */
 export function flashColor(warmth: number): Vec3 {
@@ -112,9 +133,9 @@ const SHOTS: readonly Shot[] = [
   FIRST_SHOT,
   [25, [0.5, 7, 9.5], [0, 3.2, 0]], // сброс
   [45, [1.2, 4.2, 9.5], [0.8, 1.2, 0]], // падение к точке вспышки
-  [56, [1.4, 4.6, 10.5], [0.8, 1.4, 0]], // вспышка и фронт ударной волны
-  [88, [0.6, 5.6, 14.5], [0.6, 2.8, 0]], // облако целиком и пожары
-  [100, [0.4, 6.2, 16.5], [0.6, 2.8, 0]], // тишина, отъезд
+  [56, [1.4, 5, 12], [0.8, 1.8, 0]], // вспышка и фронт ударной волны
+  [88, [0.6, 6.8, 20], [0.7, 4.2, 0]], // облако целиком над дельтой, пожары
+  [100, [0.4, 7.2, 22], [0.7, 4.2, 0]], // тишина, отъезд
 ];
 
 /** Камера по прогрессу (узкий экран — тот же путь, шире угол обзора) */
@@ -344,6 +365,36 @@ export function bridges() {
   );
 }
 
+/** Детерминированное «случайное» 0…1 по месту дома: не зависит от порядка обхода */
+const hash = (x: number, z: number, k: number) => {
+  const v = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+export interface Settle {
+  /** Расстояние до HYPO */
+  d: number;
+  /** Доля высоты, на которую дом оседает, наклон (рад) по x и z, сдвиг с места */
+  sink: number;
+  tilt: P2;
+  shift: P2;
+}
+
+/**
+ * Оседает ли дом и как: около половины малоэтажных домов в зоне SETTLE_R. Каменные здания
+ * и здание с куполом (отдельный компонент, его участок свободен от домов) стоят.
+ */
+export function settleOf(h: House): Settle | null {
+  const d = Math.hypot(h.x - HYPO[0], h.z - HYPO[1]);
+  if (h.kind === 'flat' || d > SETTLE_R || hash(h.x, h.z, 0) > 0.5) return null;
+  return {
+    d,
+    sink: 0.4 + 0.35 * hash(h.x, h.z, 1),
+    tilt: [(hash(h.x, h.z, 2) - 0.5) * 0.7, (hash(h.x, h.z, 3) - 0.5) * 0.7],
+    shift: [(hash(h.x, h.z, 4) - 0.5) * 0.03, (hash(h.x, h.z, 5) - 0.5) * 0.03],
+  };
+}
+
 /** Очаги пожаров: часть домов в зоне FIRE_R, с расстоянием до HYPO (для порядка возгорания) */
 export function fireSpots() {
   const rnd = seeded(806);
@@ -354,5 +405,5 @@ export function fireSpots() {
       y: h.h + h.roof * 0.6,
       d: Math.hypot(h.x - HYPO[0], h.z - HYPO[1]),
     }))
-    .filter((s) => s.d < FIRE_R && s.d > 0.35 && rnd() < 0.3);
+    .filter((s) => s.d < FIRE_R && s.d > 0.35 && rnd() < (s.d < SETTLE_R ? 0.5 : 0.3));
 }

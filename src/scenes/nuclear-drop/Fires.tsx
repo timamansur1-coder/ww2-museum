@@ -9,11 +9,12 @@ import {
   type ShaderMaterial,
 } from 'three';
 import { pointScale } from './Blast';
-import { type DropState, fireSpots, seeded } from './drop3d';
+import { type DropState, fireSpots, seeded, SETTLE_R } from './drop3d';
 
 /**
  * Очаги пожаров и дым в кварталах после прохода фронта (Этап 5.6) — сдержанно: тусклое
- * тление на крышах и тонкие тёмные струи, сносимые ветром; дома стоят, людей нет.
+ * тление на крышах и тёмные струи, сносимые ветром; в зоне оседания крыш (SETTLE_R) очагов
+ * больше, тление ярче, а шлейфы выше и плотнее. Людей нет.
  * Очаг виден только после фронта — та же формула, что fireLit в drop3d.ts.
  * Мерцание и подъём дыма идут по времени, но их амплитуда — от прогресса (uFire, uSmoke):
  * при прокрутке назад всё гаснет полностью.
@@ -21,13 +22,15 @@ import { type DropState, fireSpots, seeded } from './drop3d';
 
 const SPOTS = fireSpots();
 const EMBERS_PER_SPOT = 3;
-const SMOKE_PER_SPOT = 18;
+const SMOKE_PER_SPOT = 24;
 /** Кадры для мерцания и дыма — ~15 в секунду и только пока очаги видны */
 const FIRE_FPS = 15;
 
 const LIT = /* glsl */ `
   uniform float uRadius;
   float litAt(float d, float amount) { return amount * clamp((uRadius - d) / 0.5, 0.0, 1.0); }
+  // 1 — зона оседания крыш, 0 — дальше (мягкая граница)
+  float coreAt(float d) { return smoothstep(${(SETTLE_R + 0.2).toFixed(2)}, ${(SETTLE_R - 0.2).toFixed(2)}, d); }
 `;
 
 const EMBER_VERT = /* glsl */ `
@@ -45,7 +48,7 @@ const EMBER_VERT = /* glsl */ `
     gl_PointSize = (0.13 + 0.07 * aSeed) * uScale / -mv.z;
     float flick = 0.72 + 0.28 * sin(uTime * (5.0 + aSeed * 4.0) + aSeed * 40.0) * sin(uTime * (2.3 + aSeed) + aSeed * 13.0);
     vColor = mix(vec3(1.0, 0.6, 0.23), vec3(0.7, 0.22, 0.12), aSeed);
-    vAlpha = litAt(aDist, uFire) * flick * 0.8;
+    vAlpha = litAt(aDist, uFire) * flick * (0.75 + 0.25 * coreAt(aDist));
   }
 `;
 
@@ -60,14 +63,16 @@ const SMOKE_VERT = /* glsl */ `
   ${LIT}
   void main() {
     float t = fract(aSeed.x + uTime * 0.035);
-    // Подъём со сносом ветром на восток (+x), лёгкое колебание струи
-    vec3 p = position + vec3(t * t * 1.0, t * 1.6, sin(aSeed.y * 6.2832 + t * 3.0) * 0.06);
+    float core = coreAt(aDist);
+    // Подъём со сносом ветром на восток (+x), лёгкое колебание струи; над зоной оседания — выше
+    float rise = mix(1.8, 3.2, core);
+    vec3 p = position + vec3(t * t * rise * 0.65, t * rise, sin(aSeed.y * 6.2832 + t * 3.0) * 0.08);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = mix(0.06, 0.34, t) * uScale / -mv.z;
+    gl_PointSize = mix(0.07, 0.42, t) * (1.0 + 0.4 * core) * uScale / -mv.z;
     // Низ струи слегка подсвечен тлением, выше — ровный тёмно-серый
     vColor = vec3(0.27, 0.26, 0.24) + vec3(0.22, 0.08, 0.03) * (1.0 - t) * (1.0 - t);
-    vAlpha = litAt(aDist, uSmoke) * sin(3.14159 * t) * 0.42;
+    vAlpha = litAt(aDist, uSmoke) * sin(3.14159 * t) * mix(0.4, 0.52, core);
   }
 `;
 

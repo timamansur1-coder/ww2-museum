@@ -4,7 +4,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import {
   BufferGeometry,
+  type DirectionalLight,
   type Group,
+  type HemisphereLight,
   Line,
   LineDashedMaterial,
   type Material,
@@ -19,13 +21,14 @@ import { Fires } from './Fires';
 import { C, CityModel } from './CityModel';
 import { BURST, cameraAt, type DropState, RELEASE, stateAt } from './drop3d';
 import styles from './NuclearDropScene.module.css';
-import { NUCLEAR_DROP_ID } from './timeline';
+import { FLASH_PEAK, NUCLEAR_DROP_ID } from './timeline';
 
 /**
  * Ленивый модуль 3D-сцены «Атомная эра» (Этап 5.6): единственное место сцены, где импортируются
  * three и @react-three/fiber. Условный архитектурный макет города в дельте реки (CityModel.tsx);
  * пролёт самолёта и пунктир падения; одна мягкая вспышка, фронт ударной волны, пыль и облако
- * (Blast.tsx); сдержанные очаги и дым после фронта (Fires.tsx) — дома стоят, людей нет.
+ * (Blast.tsx); после фронта часть крыш в центре оседает (CityModel.tsx), очаги и дым (Fires.tsx);
+ * здание с куполом стоит, людей нет.
  * Всё — функция прогресса прокрутки (drop3d.ts), поэтому прокрутка назад возвращает то же состояние.
  */
 
@@ -230,24 +233,64 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+/**
+ * Свет макета. Во время вспышки рассеянный и ключевой свет приглушаются пропорционально flash —
+ * так видны радиальные тени от вспышки; тот же единственный пик, что у вспышки (WCAG 2.3.1).
+ */
+function Lights({ state }: { state: RefObject<DropState | null> }) {
+  const hemi = useRef<HemisphereLight>(null);
+  const key = useRef<DirectionalLight>(null);
+  const fill = useRef<DirectionalLight>(null);
+  useFrame(({ scene }) => {
+    const k = 1 - 0.85 * ((state.current?.flash ?? 0) / FLASH_PEAK);
+    if (hemi.current) hemi.current.intensity = 0.3 * k;
+    if (key.current) key.current.intensity = 2.6 * k;
+    if (fill.current) fill.current.intensity = 1.6 * k;
+    scene.environmentIntensity = 0.35 * k;
+  });
+  return (
+    <>
+      <hemisphereLight ref={hemi} args={[C.ivory, C.black, 0.3]} />
+      <directionalLight
+        ref={key}
+        color={C.ivory}
+        intensity={2.6}
+        position={[7, 4, 5]}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
+        shadow-camera-left={-9}
+        shadow-camera-right={9}
+        shadow-camera-top={9}
+        shadow-camera-bottom={-9}
+        shadow-camera-near={1}
+        shadow-camera-far={30}
+      />
+      <directionalLight ref={fill} color={C.ivory} intensity={1.6} position={[-5, 5, -8]} />
+    </>
+  );
+}
+
 function Scene({ narrow, running }: { narrow: boolean; running: boolean }) {
   const state = useDropState();
   return (
     <>
-      <CityModel />
+      <Lights state={state} />
+      <CityModel state={state} />
       <Flight state={state} />
       <Flash state={state} />
       <Shock state={state} />
-      <Dust state={state} count={narrow ? 1200 : 2600} />
+      <Dust state={state} count={narrow ? 2000 : 4200} />
       <Cloud state={state} counts={narrow ? CLOUD_NARROW : CLOUD_WIDE} />
       <Fires state={state} running={running} />
     </>
   );
 }
 
-/** Частиц облака: столб, шапка, юбка (на узком экране — вдвое меньше) */
-const CLOUD_WIDE = [1500, 2600, 600] as const;
-const CLOUD_NARROW = [750, 1300, 300] as const;
+/** Частиц облака: столб, шапка, воротник с юбкой, ядро, пыль у основания (узкий экран — вдвое меньше) */
+const CLOUD_WIDE = [3200, 5200, 1800, 900, 1400] as const;
+const CLOUD_NARROW = [1600, 2600, 900, 450, 700] as const;
 
 interface Props {
   /** Секция у экрана: вне его кадры не рисуются */
@@ -267,7 +310,7 @@ export default function NuclearDrop3D({ running, narrow, onReady, onFail }: Prop
         dpr={[1, 1.5]}
         shadows="percentage"
         frameloop={running ? 'demand' : 'never'}
-        camera={{ fov: narrow ? 58 : 36, near: 0.1, far: 80, position: start.pos }}
+        camera={{ fov: narrow ? 58 : 36, near: 0.1, far: 100, position: start.pos }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         scene={{ environmentIntensity: 0.35 }}
         onCreated={({ camera, gl }) => {
@@ -279,25 +322,8 @@ export default function NuclearDrop3D({ running, narrow, onReady, onFail }: Prop
         }}
       >
         <color attach="background" args={[C.black]} />
-        <fogExp2 attach="fog" args={[C.black, 0.035]} />
+        <fogExp2 attach="fog" args={[C.black, 0.026]} />
         <Reflections />
-        <hemisphereLight args={[C.ivory, C.black, 0.3]} />
-        <directionalLight
-          color={C.ivory}
-          intensity={2.6}
-          position={[7, 4, 5]}
-          castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-bias={-0.0004}
-          shadow-normalBias={0.02}
-          shadow-camera-left={-9}
-          shadow-camera-right={9}
-          shadow-camera-top={9}
-          shadow-camera-bottom={-9}
-          shadow-camera-near={1}
-          shadow-camera-far={30}
-        />
-        <directionalLight color={C.ivory} intensity={1.6} position={[-5, 5, -8]} />
         <Rig running={running} />
         <FirstFrame onReady={onReady} />
         <Scene narrow={narrow} running={running} />

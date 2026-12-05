@@ -4,6 +4,8 @@ import {
   BURST,
   cameraAt,
   cityHouses,
+  cloudHalfWidth,
+  cloudTop,
   DOME,
   embankments,
   FIRE_R,
@@ -14,9 +16,13 @@ import {
   pairs,
   PARKS,
   RELEASE,
+  SETTLE_R,
+  settleAt,
+  settleOf,
   shoreDist,
   stateAt,
   T_BRIDGE,
+  type Vec3,
 } from './drop3d';
 import { FLASH_PEAK } from './timeline';
 
@@ -61,6 +67,7 @@ describe('3D-макет «Атомная эра»: состояние по пр�
         s.glow,
         s.fire,
         s.smoke,
+        s.settle,
       ])
         expect(v).toBeCloseTo(0);
     }
@@ -93,6 +100,67 @@ describe('3D-макет «Атомная эра»: состояние по пр�
     expect(stateAt(1)).toEqual(stateAt(1));
     expect(stateAt(0)).toEqual(stateAt(0));
     expect(stateAt(0.7)).toEqual(stateAt(0.7)); // чистая функция — прокрутка назад даёт то же
+  });
+
+  it('крыши оседают только после фронта и при прокрутке назад встают ровно на место', () => {
+    const settling = cityHouses()
+      .map(settleOf)
+      .filter((x) => x !== null);
+    expect(settling.length).toBeGreaterThan(50);
+    for (const h of settling) {
+      expect(h.d).toBeLessThanOrEqual(SETTLE_R);
+      for (const p of steps) {
+        const s = stateAt(p);
+        if (s.shock.radius <= h.d || p < 0.48) expect(settleAt(h.d, s)).toBe(0);
+      }
+      expect(settleAt(h.d, stateAt(1))).toBe(1);
+    }
+    // Путь туда и обратно: то же значение на каждом шаге
+    const there = steps.map((p) => settleAt(1, stateAt(p)));
+    const back = [...steps].reverse().map((p) => settleAt(1, stateAt(p)));
+    expect(back.reverse()).toEqual(there);
+    // Каменные здания стоят
+    for (const h of cityHouses().filter((x) => x.kind === 'flat')) expect(settleOf(h)).toBeNull();
+  });
+
+  it('облако целиком в кадре на 1280×800 и 360×740 от вспышки до конца', () => {
+    // Проекция точки в нормированные координаты кадра камеры cameraAt(p)
+    const ndc = (p: number, pt: Vec3, fov: number, aspect: number) => {
+      const { pos, target } = cameraAt(p);
+      const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+      const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const norm = (a: Vec3): Vec3 => {
+        const l = Math.hypot(...a);
+        return [a[0] / l, a[1] / l, a[2] / l];
+      };
+      const f = norm(sub(target, pos));
+      const r = norm([-f[2], 0, f[0]]); // f × (0,1,0)
+      const u: Vec3 = [
+        r[1] * f[2] - r[2] * f[1],
+        r[2] * f[0] - r[0] * f[2],
+        r[0] * f[1] - r[1] * f[0],
+      ];
+      const v = sub(pt, pos);
+      const t = Math.tan((fov * Math.PI) / 360) * dot(v, f);
+      return [dot(v, r) / (t * aspect), dot(v, u) / t];
+    };
+    for (const p of steps.filter((q) => q >= 0.56)) {
+      const g = stateAt(p).cloud;
+      const w = cloudHalfWidth(g);
+      const pts: Vec3[] = [
+        [HYPO[0], cloudTop(g), HYPO[1]],
+        [HYPO[0], 0, HYPO[1]],
+        [HYPO[0] - w, cloudTop(g) - 1, HYPO[1]],
+        [HYPO[0] + w, cloudTop(g) - 1, HYPO[1]],
+      ];
+      for (const [fov, aspect] of [
+        [36, 1280 / 800],
+        [58, 360 / 740],
+      ] as const)
+        for (const pt of pts)
+          for (const c of ndc(p, pt, fov, aspect)) expect(Math.abs(c)).toBeLessThan(0.95);
+    }
+    expect(cloudTop(1)).toBeGreaterThan(2 * cloudTop(0.4) - 2); // облако выросло крупно
   });
 
   it('камера движется плавно, без скачков', () => {

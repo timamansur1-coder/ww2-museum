@@ -1,3 +1,4 @@
+import { useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   BufferGeometry,
@@ -16,12 +17,16 @@ import {
   BAY_Z,
   cityHouses,
   DOME,
+  type DropState,
   embankments,
   type House,
   pairs,
   PARKS,
   RIVERS,
   seeded,
+  type Settle,
+  settleAt,
+  settleOf,
   T_BRIDGE,
   TABLE,
 } from './drop3d';
@@ -29,7 +34,9 @@ import {
 /**
  * Архитектурный макет города в дельте реки (Этап 5.6): малоэтажные кварталы с двускатными
  * и вальмовыми крышами, каменные набережные, мосты, Т-образный мост через развилку, здание
- * с куполом на берегу, парковые террасы на островах. Макет целый — разрушений нет.
+ * с куполом на берегу, парковые террасы на островах. После прохода ударной волны часть
+ * малоэтажных домов вокруг эпицентра плавно оседает и теряет ровный строй (settleOf, settleAt);
+ * каменные здания и здание с куполом стоят. Прокрутка назад возвращает целый город.
  * Условная схема: план, масштаб и детали — обобщённые, не реконструкция.
  */
 
@@ -205,29 +212,97 @@ const tint = seeded(7);
 const WALL_TINT = HOUSES.map(() => 0.82 + tint() * 0.18);
 const ROOF_TINT = HOUSES.map(() => 0.75 + tint() * 0.3);
 
+/** Стены дома; k — доля оседания 0…1: стены ниже, дом наклонён и сдвинут с места */
+function poseWall(o: Object3D, h: House, s: Settle | null, k: number) {
+  const hh = h.h * (1 - (s?.sink ?? 0) * k);
+  o.position.set(h.x + (s?.shift[0] ?? 0) * k, hh / 2, h.z + (s?.shift[1] ?? 0) * k);
+  o.rotation.set((s?.tilt[0] ?? 0) * k, 0, (s?.tilt[1] ?? 0) * k);
+  o.scale.set(h.w, hh, h.d);
+}
+/** Крыша на тех же стенах: опускается с ними, наклоняется и чуть сплющивается */
+function poseRoof(o: Object3D, h: House, s: Settle | null, k: number) {
+  o.position.set(
+    h.x + (s?.shift[0] ?? 0) * k,
+    h.h * (1 - (s?.sink ?? 0) * k),
+    h.z + (s?.shift[1] ?? 0) * k,
+  );
+  o.rotation.set((s?.tilt[0] ?? 0) * k, h.turn, (s?.tilt[1] ?? 0) * k);
+  // Свес кровли; конёк — вдоль длинной стороны
+  o.scale.set(
+    Math.max(h.w, h.d) + 0.03,
+    h.roof * (1 - 0.35 * (s ? k : 0)),
+    Math.min(h.w, h.d) + 0.03,
+  );
+}
 const wall = (list: readonly House[]) => (o: Object3D, i: number, c: Color) => {
   const h = list[i];
   if (!h) return;
-  o.position.set(h.x, h.h / 2, h.z);
-  o.scale.set(h.w, h.h, h.d);
+  poseWall(o, h, null, 0);
   c.setScalar(WALL_TINT[i] ?? 1);
 };
 const roof = (list: readonly House[]) => (o: Object3D, i: number, c: Color) => {
   const h = list[i];
   if (!h) return;
-  // Свес кровли; конёк — вдоль длинной стороны
-  o.position.set(h.x, h.h, h.z);
-  o.rotation.y = h.turn;
-  o.scale.set(Math.max(h.w, h.d) + 0.03, h.roof, Math.min(h.w, h.d) + 0.03);
+  poseRoof(o, h, null, 0);
   c.setScalar(ROOF_TINT[i] ?? 1);
 };
+
+/** Дома списка, которые оседают: индекс экземпляра, дом, параметры оседания */
+const settling = (list: readonly House[]) =>
+  list.flatMap((h, i) => {
+    const s = settleOf(h);
+    return s ? [{ i, h, s }] : [];
+  });
+const SETTLE_SETS = {
+  walls: settling(TIMBER),
+  gable: settling(GABLE),
+  hip: settling(HIP),
+};
+
+/**
+ * Переставляет оседающие экземпляры по текущему состоянию. Матрица пишется, только когда
+ * доля оседания изменилась: при неподвижной прокрутке работы нет.
+ * shortcut: карта теней запекается один раз (autoUpdate=false), поэтому тени осевших домов
+ * остаются от целых (разница ≤ 0,06 единицы); если станет заметно — перепекать по шагам settle.
+ */
+function useSettle(
+  ref: React.RefObject<InstancedMesh | null>,
+  list: readonly { i: number; h: House; s: Settle }[],
+  pose: typeof poseWall,
+  state: React.RefObject<DropState | null>,
+) {
+  const last = useMemo(() => new Float32Array(list.length), [list]);
+  const o = useMemo(() => new Object3D(), []);
+  useFrame(() => {
+    const mesh = ref.current;
+    const st = state.current;
+    if (!mesh || !st) return;
+    let dirty = false;
+    list.forEach(({ i, h, s }, n) => {
+      const k = settleAt(s.d, st);
+      if (k === last[n]) return;
+      last[n] = k;
+      pose(o, h, s, k);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+      dirty = true;
+    });
+    if (dirty) mesh.instanceMatrix.needsUpdate = true;
+  });
+}
 const PLACE_TIMBER = wall(TIMBER);
 const PLACE_STONE = wall(STONE);
 const PLACE_GABLE = roof(GABLE);
 const PLACE_HIP = roof(HIP);
 
 /** Стены и крыши малоэтажных домов — по одному InstancedMesh на вид */
-function Houses({ tex }: { tex: Record<'kawara' | 'timber' | 'stone', Texture> }) {
+function Houses({
+  tex,
+  state,
+}: {
+  tex: Record<'kawara' | 'timber' | 'stone', Texture>;
+  state: React.RefObject<DropState | null>;
+}) {
   const walls = useRef<InstancedMesh>(null);
   const stone = useRef<InstancedMesh>(null);
   const gable = useRef<InstancedMesh>(null);
@@ -245,6 +320,9 @@ function Houses({ tex }: { tex: Record<'kawara' | 'timber' | 'stone', Texture> }
   useInstances(stone, STONE.length, PLACE_STONE);
   useInstances(gable, GABLE.length, PLACE_GABLE);
   useInstances(hip, HIP.length, PLACE_HIP);
+  useSettle(walls, SETTLE_SETS.walls, poseWall, state);
+  useSettle(gable, SETTLE_SETS.gable, poseRoof, state);
+  useSettle(hip, SETTLE_SETS.hip, poseRoof, state);
   return (
     <>
       <instancedMesh
@@ -498,7 +576,7 @@ function Parks() {
   );
 }
 
-export function CityModel() {
+export function CityModel({ state }: { state: React.RefObject<DropState | null> }) {
   const tex = useMemo(
     () => ({
       kawara: kawara(),
@@ -545,7 +623,7 @@ export function CityModel() {
       <Embankments />
       <Bridges />
       <TBridge />
-      <Houses tex={tex} />
+      <Houses tex={tex} state={state} />
       <DomeHall facade={tex.stone} />
       <Parks />
     </group>
