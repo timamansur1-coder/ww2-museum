@@ -49,8 +49,9 @@ export const CAP_PART = 1.6;
 export const capHeight = (g: number) => mix(BURST[1], CAP_TOP, g);
 export const capRing = (g: number) => mix(0.25, 2.1, g);
 export const capTube = (g: number) => mix(0.2, 1.1, g);
-/** Верх облака и его полуширина (с половиной размера частицы) */
-export const cloudTop = (g: number) => capHeight(g) + capTube(g) * 0.75 + CAP_PART / 2;
+/** Верх облака (тор или купол над ним — что выше) и полуширина, с половиной размера частицы */
+export const cloudTop = (g: number) =>
+  capHeight(g) + Math.max(capTube(g) * 0.75, (capRing(g) + capTube(g) * 0.5) * 0.5) + CAP_PART / 2;
 export const cloudHalfWidth = (g: number) => capRing(g) + capTube(g) + CAP_PART / 2;
 
 export interface DropState {
