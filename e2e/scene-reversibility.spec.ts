@@ -112,16 +112,37 @@ function diff(a: State, b: State, px = PX, opacity = OPACITY): string[] {
   return out;
 }
 
-/** Ждём, пока scrub (сглаживание 1 с) догонит позицию и слои перестанут меняться. */
+/** Ждёт n кадров, которые браузер действительно нарисовал (rAF), а не n миллисекунд. */
+function frames(page: Page, n: number) {
+  return page.evaluate(
+    (k) =>
+      new Promise<void>((done) => {
+        let i = 0;
+        const step = () => (++i >= k ? done() : requestAnimationFrame(step));
+        requestAnimationFrame(step);
+      }),
+    n,
+  );
+}
+
+/**
+ * Ждём, пока Lenis и scrub (сглаживание 1 с) догонят позицию и слои перестанут меняться.
+ * Между замерами — кадры, а не таймер: при долгом кадре (тяжёлая 3D-сцена) анимация стоит,
+ * и два замера по таймеру могут совпасть посреди сглаживания. Сцена считается остановившейся
+ * после двух неизменных сравнений подряд. (Застревание вспышки на 0,26 вызывали устаревшие
+ * координаты ScrollTrigger — исправлено в useScene.ts, пересчёт при смене высоты страницы.)
+ */
 async function settle(page: Page, scenes: SceneSpec[]): Promise<State> {
   let prev = await readState(page, scenes);
-  for (let i = 0; i < 40; i++) {
-    await page.waitForTimeout(150);
+  let still = 0;
+  for (let i = 0; i < 60; i++) {
+    await frames(page, 10);
     const next = await readState(page, scenes);
-    if (diff(prev, next, 0.01, 0.001).length === 0) return next;
+    still = diff(prev, next, 0.01, 0.001).length === 0 ? still + 1 : 0;
+    if (still >= 2) return next;
     prev = next;
   }
-  throw new Error('сцены не остановились за 6 с');
+  throw new Error('сцены не остановились за 600 кадров');
 }
 
 async function scrollTo(page: Page, y: number) {
