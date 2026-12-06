@@ -8,7 +8,7 @@ import { Figure } from './Figure';
 export function MediaFigure({ media }: { media: MediaItem }) {
   return (
     <Figure
-      src={media.src}
+      src={import.meta.env.BASE_URL + media.src.slice(1)}
       alt={media.alt}
       width={media.width}
       height={media.height}
