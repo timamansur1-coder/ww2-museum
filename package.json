@@ -42,6 +42,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:gh-pages": "node -e \"process.env.GITHUB_PAGES='true';require('child_process').execSync('npm run build',{stdio:'inherit'});require('fs').copyFileSync('dist/index.html','dist/404.html')\"",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

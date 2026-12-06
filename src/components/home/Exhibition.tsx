@@ -39,7 +39,7 @@ export function Exhibition() {
                 <figure className={styles.figure}>
                   <div className={styles.frame}>
                     <img
-                      src={photo.src}
+                      src={import.meta.env.BASE_URL + photo.src.slice(1)}
                       alt={photo.alt}
                       width={photo.width}
                       height={photo.height}
