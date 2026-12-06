@@ -13,6 +13,10 @@ let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 // Загрузка .woff2 меняет высоту текста и сдвигает пины: один пересчёт после шрифтов (план, 4.6 п. 10).
 // В jsdom FontFaceSet нет — отсюда ?.
 void document.fonts?.ready.then(() => scheduleRefresh());
+// Поздние сдвиги раскладки (картинки, ленивые блоки выше сцен) тоже сдвигают пины, а ScrollTrigger
+// сам их не замечает и считает прогресс по старым координатам: пересчёт при смене высоты страницы.
+// Свой пересчёт меняет высоту не больше одного раза — следующий даёт ту же раскладку, цикла нет.
+new ResizeObserver(() => scheduleRefresh()).observe(document.documentElement);
 
 /**
  * Один общий ScrollTrigger.refresh() после того, как сцены перестали монтироваться (план, 4.6 п. 4, 10).

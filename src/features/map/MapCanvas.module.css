@@ -1,6 +1,6 @@
 /* Картографический стол: холст MapLibre в рамке зала */
 .map {
-  height: clamp(320px, 62vh, 640px);
+  height: 100%;
 }
 
 .map :global(.maplibregl-ctrl-group) {

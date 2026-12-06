@@ -5,12 +5,10 @@ import { renderWithRouter } from '../test/renderWithRouter';
 const HALLS = [
   ['/war', 'war', 'Война 1939–1945: основное'],
   ['/nuclear', 'nuclear', 'Ядерный проект'],
-  ['/holocaust', 'holocaust', 'Холокост и гражданское население'],
+  ['/holocaust', 'holocaust', 'Холокост'],
   ['/kyrgyzstan', 'kyrgyzstan', 'Кыргызстан в годы войны'],
-  ['/map', 'map', 'Интерактивная карта'],
-  ['/timeline', 'timeline', 'Хронология'],
+  ['/map', 'map', 'Карта и хронология'],
   ['/figures', 'figures', 'Личности'],
-  ['/archive', 'archive', 'Архив и источники'],
 ] as const;
 
 const nav = () => screen.getByRole('navigation', { name: 'Залы музея', hidden: true });
@@ -19,7 +17,7 @@ describe('маршрутизация', () => {
   it('/ — главная с темой home, без активного зала', () => {
     renderWithRouter('/');
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Вторая мировая война 1939–1945' }),
+      screen.getByRole('heading', { level: 1, name: 'World War II — Digital Museum 1939–1945' }),
     ).toBeTruthy();
     expect(screen.getByRole('main').dataset.theme).toBe('home');
     expect(nav().querySelector('[aria-current="page"]')).toBeNull();
@@ -48,11 +46,39 @@ describe('маршрутизация', () => {
   it('логотип возвращает на главную', async () => {
     const { router } = renderWithRouter('/war');
     await screen.findByRole('heading', { level: 1, name: 'Война 1939–1945: основное' });
-    fireEvent.click(screen.getByRole('link', { name: /World War II/ }));
+    fireEvent.click(screen.getByRole('link', { name: /^World War II/ }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Вторая мировая война 1939–1945' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'World War II — Digital Museum 1939–1945',
+      }),
     ).toBeTruthy();
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it.each(['/archive', '/sources?type=memoir#source-x'])(
+    '%s — отдельного архива нет: перенаправление на главную',
+    async (path) => {
+      const { router } = renderWithRouter(path);
+      expect(
+        await screen.findByRole('heading', {
+          level: 1,
+          name: 'World War II — Digital Museum 1939–1945',
+        }),
+      ).toBeTruthy();
+      expect(router.state.location.pathname).toBe('/');
+      expect(nav().querySelector('a[href="/archive"]')).toBeNull();
+    },
+  );
+
+  it('/timeline — перенаправление на /map с тем же query и якорем', async () => {
+    const { router } = renderWithRouter('/timeline?year=1943&event=battle-of-kursk#source-x');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Карта и хронология' }),
+    ).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/map');
+    expect(router.state.location.search).toBe('?year=1943&event=battle-of-kursk');
+    expect(router.state.location.hash).toBe('#source-x');
   });
 
   it('неизвестный адрес — 404 внутри общего каркаса', () => {

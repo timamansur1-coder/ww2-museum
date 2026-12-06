@@ -1,8 +1,9 @@
 import { useSearchParams } from 'react-router';
 import { FigureCard } from '../components/editorial/FigureCard';
+import { SourcesPanel } from '../components/ui/SourcesPanel';
 import { content } from '../data';
 import type { Person, Source } from '../types/history';
-import { selectPublished } from '../utils/contentSelectors';
+import { pickSources, selectPublished } from '../utils/contentSelectors';
 import styles from './FiguresPage.module.css';
 
 const PUBLISHED = selectPublished(content);
@@ -10,16 +11,29 @@ const PUBLISHED = selectPublished(content);
 const CATEGORIES: readonly { id: Person['category']; label: string }[] = [
   { id: 'leaders', label: 'Политические лидеры' },
   { id: 'commanders', label: 'Военачальники' },
-  { id: 'heroes-and-science', label: 'Герои фронта и учёные' },
+  { id: 'heroes-and-science', label: 'Герои и учёные' },
 ];
-const TABS = [{ id: 'all', label: 'Все личности' } as const, ...CATEGORIES];
+// «Кыргызстан» — не раздел, а срез по залу: Панфилов остаётся и среди военачальников
+const KYRGYZSTAN = { id: 'kyrgyzstan', label: 'Кыргызстан' } as const;
+const TABS = [{ id: 'all', label: 'Все личности' } as const, ...CATEGORIES, KYRGYZSTAN];
 const LABELS = new Map(CATEGORIES.map((c) => [c.id, c.label]));
 
 /** «Личности»: справки из реестра people с фильтром по разделу (?category=). */
 export default function FiguresPage() {
   const [params, setParams] = useSearchParams();
-  const category = CATEGORIES.find((c) => c.id === params.get('category'))?.id ?? 'all';
-  const visible = PUBLISHED.people.filter((p) => category === 'all' || p.category === category);
+  const category = TABS.find((c) => c.id === params.get('category'))?.id ?? 'all';
+  const visible = PUBLISHED.people.filter((p) =>
+    category === 'all'
+      ? true
+      : category === 'kyrgyzstan'
+        ? p.halls?.includes('kyrgyzstan')
+        : p.category === category,
+  );
+  // Источники видимых справок и их портретов
+  const sources = pickSources(PUBLISHED.sources, [
+    ...visible.flatMap((p) => p.sources),
+    ...(visible.some((p) => p.mediaIds.length > 0) ? ['wikimedia-commons'] : []),
+  ]);
 
   // «Все личности» — адрес без параметра; ?category=all тоже читается как «все»
   const choose = (id: (typeof TABS)[number]['id']) =>
@@ -30,8 +44,8 @@ export default function FiguresPage() {
       <header className={styles.head}>
         <h1>Личности</h1>
         <p className={styles.lead}>
-          Главы государств, военачальники, герои фронта и учёные. Годы жизни и роли — по указанным
-          источникам, без оценок.
+          Главы государств, военачальники, герои фронта и тыла, учёные. Годы жизни и роли — по
+          указанным источникам, без оценок.
         </p>
       </header>
 
@@ -78,6 +92,7 @@ export default function FiguresPage() {
           })}
         </ul>
       )}
+      <SourcesPanel sources={sources} />
     </div>
   );
 }

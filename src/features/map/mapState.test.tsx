@@ -3,29 +3,28 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { WarEvent } from '../../types/history';
+import { flagSvg, flagUrl, HOLDERS, ICON_H, iconSvg } from './atlas';
 import {
-  filterEvents,
+  currentEvent,
   hasLocation,
-  periodOf,
-  readMapParams,
-  useMapState,
-  writeMapParams,
+  LAST_MONTH,
+  monthIndex,
+  monthIso,
+  readAtlasParams,
+  sliceAt,
+  spanOf,
+  useAtlasState,
 } from './mapState';
 
 // Тестовые заглушки: не исторические данные
-const mock = (
-  id: string,
-  date: string,
-  theater?: WarEvent['theater'],
-  located = true,
-): WarEvent => ({
+const mock = (id: string, date: string, endDate?: string, located = true): WarEvent => ({
   id,
   date,
-  datePrecision: 'year',
+  ...(endDate && { endDate }),
+  datePrecision: 'day',
   title: `Тестовое событие ${id}`,
   summary: 'Заглушка для теста',
   section: 'war',
-  ...(theater && { theater }),
   ...(located && { location: { lon: 10, lat: 50, label: 'Тестовая точка' } }),
   mediaIds: [],
   sources: [],
@@ -33,104 +32,116 @@ const mock = (
 });
 
 const EVENTS = [
-  mock('a', '1939-09'),
-  mock('b', '1941', 'eastern-front'),
-  mock('c', '1942-06-04', 'pacific'),
-  mock('d', '1943', 'eastern-front', false),
-  mock('e', '1945-05', 'europe'),
+  mock('a', '1939-09-01'),
+  mock('b', '1941-06-22', '1941-12-05'),
+  mock('c', '1942-06-04', undefined, false),
+  mock('d', '1945-09-02'),
 ];
 
-const ids = (list: readonly WarEvent[]) => list.map((e) => e.id);
-
-describe('фильтры карты', () => {
-  it('periodOf: год из даты любой точности, вне 1939–1945 — null', () => {
-    expect(periodOf('1939-09-01')).toBe('1939-1940');
-    expect(periodOf('1942')).toBe('1941-1942');
-    expect(periodOf('1943-07')).toBe('1943');
-    expect(periodOf('1945-08-15')).toBe('1944-1945');
-    expect(periodOf('1938')).toBeNull();
+describe('шкала атласа', () => {
+  it('месяцы: сентябрь 1939 = 0, сентябрь 1945 = 72; края обрезаются', () => {
+    expect(monthIndex('1939-09-01')).toBe(0);
+    expect(monthIndex('1941-06')).toBe(21);
+    expect(monthIndex('1942')).toBe(28);
+    expect(monthIndex('1945-09-02')).toBe(LAST_MONTH);
+    expect(monthIndex('1937-07-07')).toBe(0);
+    expect(monthIso(0)).toBe('1939-09');
+    expect(monthIso(4)).toBe('1940-01');
+    expect(monthIso(LAST_MONTH)).toBe('1945-09');
   });
 
-  it('фильтрует по периоду, театру и их сочетанию', () => {
-    expect(ids(filterEvents(EVENTS, { period: null, theater: null }))).toEqual(ids(EVENTS));
-    expect(ids(filterEvents(EVENTS, { period: '1941-1942', theater: null }))).toEqual(['b', 'c']);
-    expect(ids(filterEvents(EVENTS, { period: null, theater: 'eastern-front' }))).toEqual([
-      'b',
-      'd',
-    ]);
-    expect(ids(filterEvents(EVENTS, { period: '1943', theater: 'eastern-front' }))).toEqual(['d']);
-    expect(filterEvents(EVENTS, { period: '1943', theater: 'pacific' })).toEqual([]);
+  it('срез — последний наступивший; событие — последнее начавшееся', () => {
+    expect(sliceAt(0).id).toBe('s1');
+    expect(sliceAt(monthIndex('1941-05')).id).toBe('s1');
+    expect(sliceAt(monthIndex('1941-06')).id).toBe('s2');
+    expect(sliceAt(monthIndex('1945-01')).id).toBe('s4');
+    expect(sliceAt(LAST_MONTH).id).toBe('s5');
+    expect(spanOf(EVENTS[1] as WarEvent)).toEqual({ from: 21, to: 27 });
+    expect(currentEvent(EVENTS, 20)?.id).toBe('a');
+    expect(currentEvent(EVENTS, 21)?.id).toBe('b');
+    expect(currentEvent(EVENTS, 40)?.id).toBe('c');
   });
 
-  it('на карту попадают только события с координатами', () => {
-    expect(ids(EVENTS.filter(hasLocation))).toEqual(['a', 'b', 'c', 'e']);
+  it('URL: ?event= главнее ?date=, затем ?year=; мусор — сентябрь 1939', () => {
+    const read = (q: string) => readAtlasParams(new URLSearchParams(q), EVENTS);
+    expect(read('event=b&date=1944-01')).toEqual({ eventId: 'b', month: 21 });
+    expect(read('date=1943-07')).toEqual({ eventId: null, month: 46 });
+    expect(read('year=1943')).toEqual({ eventId: null, month: 40 });
+    expect(read('year=1939')).toEqual({ eventId: null, month: 0 });
+    expect(read('event=nope&date=1950-13&year=1812')).toEqual({ eventId: null, month: 0 });
+    expect(hasLocation(EVENTS[2] as WarEvent)).toBe(false);
+  });
+
+  it('флаги: SVG с размерами по пропорциям полотнища, data-URL для легенды и значок для карты', () => {
+    const ratio: Record<string, number> = {
+      germany: 5 / 3,
+      italy: 3 / 2,
+      japan: 10 / 7,
+      ussr: 2,
+      uk: 2,
+      usa: 1.9,
+      france: 3 / 2,
+      china: 3 / 2,
+    };
+    for (const h of HOLDERS) {
+      expect(h.flag.w / h.flag.h).toBeCloseTo(ratio[h.id] ?? 0, 5);
+      expect(flagSvg(h, 60)).toContain(
+        `width="${+(60 * (ratio[h.id] ?? 0)).toFixed(2)}" height="60"`,
+      );
+      expect(flagUrl(h)).toMatch(/^data:image\/svg\+xml,%3Csvg/);
+      // значок для карты — вдвое крупнее (pixelRatio 2), с рамкой 1 px
+      expect(iconSvg(h)).toContain(`height="${(ICON_H + 2) * 2}"`);
+    }
+  });
+
+  it('флаги: исторические детали из ТЗ (48 звёзд, 13 полос, 12 лучей, щит под короной)', () => {
+    const body = (id: string) => HOLDERS.find((h) => h.id === id)?.flag.body ?? '';
+    const paths = (id: string) =>
+      [...body(id).matchAll(/<path d="([^"]+)"/g)].map((m) => m[1] ?? '');
+    // США 1912–1959: 7 красных полос на белом поле = 13 полос; 48 звёзд одним контуром
+    expect(body('usa').match(/<rect y=/g)).toHaveLength(7);
+    expect(paths('usa')[0]?.match(/M/g)).toHaveLength(48);
+    // Китайская Республика: солнце — звезда из 12 лучей (24 вершины)
+    expect(paths('china')[0]?.split(/[ML]/).filter(Boolean)).toHaveLength(24);
+    // Королевство Италия: синяя кайма щита, красный щит с белым крестом, корона
+    expect(body('italy')).toMatch(/clip-path="url\(#it-s\)"/);
+    expect(paths('italy')).toHaveLength(3);
+    // Германия, СССР: поля различаются; Япония: диск смещён к древку (cx 49 из 100)
+    const fill = (id: string) => HOLDERS.find((h) => h.id === id)?.fill;
+    expect(fill('germany')).not.toBe(fill('ussr'));
+    expect(body('japan')).toContain('cx="49"');
+    // свастика: 17 клеток сетки 5×5
+    expect(body('germany').match(/<rect x=/g)).toHaveLength(17);
   });
 });
 
-describe('URL карты', () => {
-  it('читает корректные параметры', () => {
-    const p = new URLSearchParams('period=1941-1942&theater=pacific&event=c');
-    expect(readMapParams(p, EVENTS)).toEqual({
-      period: '1941-1942',
-      theater: 'pacific',
-      eventId: 'c',
-    });
-  });
-
-  it('игнорирует неизвестные значения и событие вне фильтра', () => {
-    expect(
-      readMapParams(new URLSearchParams('period=1950&theater=mars&event=zzz'), EVENTS),
-    ).toEqual({
-      period: null,
-      theater: null,
-      eventId: null,
-    });
-    expect(readMapParams(new URLSearchParams('period=1943&event=a'), EVENTS).eventId).toBeNull();
-  });
-
-  it('writeMapParams ставит и удаляет ключи, не трогая остальные', () => {
-    const next = writeMapParams(new URLSearchParams('x=1&event=a'), {
-      period: '1943',
-      event: null,
-    });
-    expect(next.toString()).toBe('x=1&period=1943');
-  });
-});
-
-describe('useMapState', () => {
+describe('useAtlasState', () => {
   const setup = (url: string) =>
-    renderHook(() => ({ map: useMapState(EVENTS), loc: useLocation() }), {
+    renderHook(() => ({ atlas: useAtlasState(EVENTS), loc: useLocation() }), {
       wrapper: ({ children }: { children: ReactNode }) => (
         <MemoryRouter initialEntries={[url]}>{children}</MemoryRouter>
       ),
     });
 
-  it('выбор события пишет ?event= и даёт selected; повторный выбор null снимает его', () => {
-    const { result } = setup('/map');
-    act(() => result.current.map.select('c'));
+  it('выбор события пишет только ?event=; шаги идут по событиям', () => {
+    const { result } = setup('/map?date=1944-01&period=1943');
+    expect(result.current.atlas.selected?.id).toBe('c');
+    act(() => result.current.atlas.select('b'));
+    expect(result.current.loc.search).toBe('?event=b');
+    expect(result.current.atlas.month).toBe(21);
+    act(() => result.current.atlas.step(1));
     expect(result.current.loc.search).toBe('?event=c');
-    expect(result.current.map.selected?.id).toBe('c');
-    act(() => result.current.map.select(null));
-    expect(result.current.loc.search).toBe('');
-    expect(result.current.map.selected).toBeNull();
+    act(() => result.current.atlas.step(1));
+    expect(result.current.atlas.isLast).toBe(true);
   });
 
-  it('фильтр сохраняет выбранное событие, если оно подходит', () => {
-    const { result } = setup('/map?event=c');
-    act(() => result.current.map.setFilters({ theater: 'pacific' }));
-    expect(new URLSearchParams(result.current.loc.search).get('event')).toBe('c');
-    act(() => result.current.map.setFilters({ period: '1941-1942' }));
-    expect(result.current.loc.search).toBe('?event=c&theater=pacific&period=1941-1942');
-    expect(ids(result.current.map.visible)).toEqual(['c']);
-  });
-
-  it('фильтр снимает выбор, если событие под него не подходит; «все» удаляет ключ', () => {
-    const { result } = setup('/map?period=1941-1942&event=b');
-    act(() => result.current.map.setFilters({ theater: 'pacific' }));
-    expect(result.current.loc.search).toBe('?period=1941-1942&theater=pacific');
-    expect(result.current.map.selected).toBeNull();
-    act(() => result.current.map.setFilters({ period: null, theater: null }));
-    expect(result.current.loc.search).toBe('');
-    expect(result.current.map.visible).toHaveLength(EVENTS.length);
+  it('ползунок пишет ?date= и снимает ?event=; карточка — последнего начавшегося события', () => {
+    const { result } = setup('/map?event=d');
+    act(() => result.current.atlas.setMonth(22));
+    expect(result.current.loc.search).toBe('?date=1941-07');
+    expect(result.current.atlas.selected?.id).toBe('b');
+    expect(result.current.atlas.slice.id).toBe('s2');
+    act(() => result.current.atlas.setMonth(0));
+    expect(result.current.atlas.isFirst).toBe(true);
   });
 });

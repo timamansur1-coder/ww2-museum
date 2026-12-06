@@ -4,16 +4,7 @@ import { Header } from './Header';
 import { SkipLink } from './SkipLink';
 import styles from './layout.module.css';
 
-export type HallTheme =
-  | 'home'
-  | 'war'
-  | 'nuclear'
-  | 'holocaust'
-  | 'kyrgyzstan'
-  | 'map'
-  | 'timeline'
-  | 'figures'
-  | 'archive';
+export type HallTheme = 'home' | 'war' | 'nuclear' | 'holocaust' | 'kyrgyzstan' | 'map' | 'figures';
 
 const MAIN_ID = 'main';
 

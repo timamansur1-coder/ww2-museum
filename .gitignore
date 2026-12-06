@@ -17,6 +17,7 @@ playwright-report/
 blob-report/
 playwright/.cache/
 playwright/.auth/
+.playwright-mcp/
 
 # Test coverage and Lighthouse reports
 coverage/
@@ -40,3 +41,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# Скриншоты и отчёты проверок (не в репозиторий)
+artifacts/

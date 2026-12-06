@@ -6,7 +6,7 @@
  */
 .scene {
   position: relative;
-  background: var(--c-charcoal-900);
+  background: var(--color-bg);
   color: var(--color-text);
 }
 
@@ -15,10 +15,32 @@
   overflow: hidden;
   background: linear-gradient(
     to bottom,
-    var(--c-charcoal-900) 0%,
+    var(--color-bg) 0%,
     var(--c-military-700) 62%,
     var(--c-charcoal-700) 100%
   );
+}
+
+/* Края кадра растворяются в фоне страницы: без рамки и шва с соседними блоками главной */
+.stage::before,
+.stage::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 18%;
+  pointer-events: none;
+}
+
+.stage::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--color-bg), transparent);
+}
+
+.stage::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--color-bg), transparent);
 }
 
 .animated {
@@ -195,6 +217,12 @@
   left: var(--page-gutter);
   z-index: 1;
   max-width: 44rem;
+  /* Пустые места подписей пропускают клик к стрелкам карты под ними */
+  pointer-events: none;
+}
+
+.animated .captions :is(a, button) {
+  pointer-events: auto;
 }
 
 .animated .title,
@@ -238,4 +266,122 @@
   font-family: var(--font-utility);
   font-size: var(--fs-caption);
   color: var(--color-text-muted);
+}
+
+/* Переключатель кампаний (только анимированный вариант): внизу кадра, поверх графики */
+.switcher {
+  position: absolute;
+  right: var(--page-gutter);
+  bottom: var(--space-6);
+  left: var(--page-gutter);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+}
+
+.jump {
+  position: relative;
+  min-height: var(--tap-min);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.jump:hover {
+  color: var(--color-text);
+}
+
+/* Отметка активной кампании: масштаб по X задаёт таймлайн (GSAP), CSS — только форма */
+.mark {
+  position: absolute;
+  right: 0;
+  bottom: var(--space-1);
+  left: 0;
+  height: 2px;
+  background: var(--color-text);
+  transform-origin: left center;
+}
+
+/*
+ * 3D-диорама (Этап 5.5): холст лежит под краевыми затуханиями .stage, виньетка растворяет
+ * его в фоне. SVG-гравюра — мгновенный 2D-кадр; когда холст готов, она скрывается
+ * (visibility, а не удаление: её части остаются целями таймлайна).
+ */
+.diorama {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 700ms var(--ease-out);
+}
+
+.diorama::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 60%, transparent 50%, var(--color-bg) 100%);
+}
+
+.three .diorama {
+  opacity: 1;
+}
+
+/* Пока грузится 3D — тёмный плейсхолдер в цвет фона вместо гравюры и градиента */
+.dark {
+  background: var(--color-bg);
+}
+
+.dark > [data-part] {
+  visibility: hidden;
+}
+
+.three > [data-part] {
+  visibility: hidden;
+  transition: visibility 0s 700ms;
+}
+
+.stamp {
+  position: absolute;
+  right: var(--page-gutter);
+  bottom: var(--space-4);
+  z-index: 2;
+  font-family: var(--font-utility);
+  font-size: var(--fs-label);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--color-text-meta);
+}
+
+/* Подложка под подписями поверх 3D: светлые грани макета не попадают под текст */
+.scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgb(10 10 9 / 0.86) 0%,
+    rgb(10 10 9 / 0.62) 28%,
+    rgb(10 10 9 / 0.18) 48%,
+    transparent 62%
+  );
+}
+
+@media (max-width: 899px) {
+  .scrim {
+    background: linear-gradient(
+      180deg,
+      rgb(10 10 9 / 0.9) 0%,
+      rgb(10 10 9 / 0.7) 34%,
+      rgb(10 10 9 / 0.2) 50%,
+      transparent 60%
+    );
+  }
 }

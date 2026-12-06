@@ -22,6 +22,17 @@ for (const route of ROUTES) {
       expect(overflow).toBe(0);
     });
 
+    test('каждая ссылка «Источник» ведёт к записи в блоке источников этой страницы', async ({
+      page,
+    }) => {
+      const missing = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLAnchorElement>('a[href*="#source-"]')]
+          .map((a) => decodeURIComponent(a.hash.slice(1)))
+          .filter((id) => !document.querySelector(`details#sources [id="${id}"]`)),
+      );
+      expect(missing).toEqual([]);
+    });
+
     test('axe: 0 нарушений critical/serious (WCAG 2.2 AA)', async ({ page }) => {
       const { violations } = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -48,8 +59,23 @@ test('шрифты Oswald, PT Serif и IBM Plex Mono загружаются ло
 test('клиентский переход из Hero в зал без перезагрузки', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => ((window as unknown as { marker: number }).marker = 1));
-  await page.getByRole('navigation', { name: 'Входы в залы' }).getByRole('link').first().click();
-  await expect(page).toHaveURL('/war');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Война 1939–1945: основное');
+  await page.getByRole('navigation', { name: 'Начать осмотр' }).getByRole('link').first().click();
+  await expect(page).toHaveURL('/map');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Карта и хронология');
   expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1);
+});
+
+test('переход между страницами открывает новую сверху, а с #якорем — у якоря', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('footer').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  await page.locator('footer a[href="/figures"]').click();
+  await expect(page).toHaveURL('/figures');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  await page.goto('/');
+  // Ссылка из подписи сцены может быть скрыта таймлайном — клик напрямую по событию
+  await page.locator('a[href="/war#campaign-kursk"]').dispatchEvent('click');
+  await expect(page).toHaveURL('/war#campaign-kursk');
+  await expect(page.locator('#campaign-kursk')).toBeInViewport();
 });

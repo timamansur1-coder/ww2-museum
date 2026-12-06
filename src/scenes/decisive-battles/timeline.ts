@@ -1,6 +1,6 @@
 import type Lenis from 'lenis';
 import type { RefObject } from 'react';
-import { revealOnFocus } from '../../features/motion/revealOnFocus';
+import { revealOnFocus, scrollToProgress } from '../../features/motion/revealOnFocus';
 import { sceneTimeline, spanOn } from '../../features/motion/sceneTimeline';
 
 export const DECISIVE_BATTLES_ID = 'decisive-battles';
@@ -8,18 +8,30 @@ export const DECISIVE_BATTLES_ID = 'decisive-battles';
 /**
  * Кампании в хронологическом порядке по дате начала (решение владельца при закрытии Дня 2).
  * Даты и тезис берутся из события реестра (eventId) — только опубликованного (verified).
- * id — якорь в главе зала «Война»: /war#campaign-<id>.
+ * id — якорь в главе зала «Война»: /war#campaign-<id>; short — подпись кнопки переключателя.
  */
 export const CAMPAIGNS = [
-  { id: 'moscow', name: 'Битва за Москву', eventId: 'battle-of-moscow' },
-  { id: 'midway', name: 'Битва за Мидуэй', eventId: 'battle-of-midway' },
-  { id: 'stalingrad', name: 'Сталинградская битва', eventId: 'battle-of-stalingrad' },
-  { id: 'kursk', name: 'Курская битва', eventId: 'battle-of-kursk' },
-  { id: 'normandy', name: 'Высадка в Нормандии', eventId: 'normandy-landings' },
+  { id: 'moscow', name: 'Битва за Москву', short: 'Москва', eventId: 'battle-of-moscow' },
+  { id: 'midway', name: 'Битва за Мидуэй', short: 'Мидуэй', eventId: 'battle-of-midway' },
+  {
+    id: 'stalingrad',
+    name: 'Сталинградская битва',
+    short: 'Сталинград',
+    eventId: 'battle-of-stalingrad',
+  },
+  { id: 'kursk', name: 'Курская битва', short: 'Курск', eventId: 'battle-of-kursk' },
+  { id: 'normandy', name: 'Высадка в Нормандии', short: 'Нормандия', eventId: 'normandy-landings' },
 ] as const;
 
-const SLIDE_START = 12;
-const SLIDE_LENGTH = 16;
+export const SLIDE_START = 12;
+export const SLIDE_LENGTH = 16;
+
+/** Активная кампания при прогрессе p (0…1): -1 до первой, дальше — по окнам слайдов. */
+export function activeCampaign(p: number): number {
+  const at = p * 100;
+  if (at < SLIDE_START) return -1;
+  return Math.min(CAMPAIGNS.length - 1, Math.floor((at - SLIDE_START) / SLIDE_LENGTH));
+}
 
 /** Метки: вход, по одной на кампанию, выход (раскадровка D2-00). */
 export const DECISIVE_BATTLES_LABELS: Record<string, number> = {
@@ -66,6 +78,14 @@ export function buildDecisiveBattles(scope: HTMLElement, lenis: RefObject<Lenis 
   CAMPAIGNS.forEach((_, i) => {
     const start = SLIDE_START + i * SLIDE_LENGTH;
     span(`slide-${i}`, { opacity: 0, y: 24 }, { opacity: 1, y: 0 }, start, start + 3);
+    // Переключатель: отметка под кнопкой кампании видна, пока идёт её окно
+    span(`mark-${i}`, { scaleX: 0 }, { scaleX: 1 }, start, start + 3);
+    if (i < CAMPAIGNS.length - 1)
+      span(`mark-${i}`, { scaleX: 1 }, { scaleX: 0 }, start + 13, start + 16, false);
+    const jump = scope.querySelector(`[data-campaign="${i}"]`);
+    const go = () => scrollToProgress(tl, lenis, start + 8, false);
+    jump?.addEventListener('click', go);
+    cleanups.push(() => jump?.removeEventListener('click', go));
     if (i > 0) span(`art-${i}`, { opacity: 0 }, { opacity: 1 }, start, start + 3);
     if (i < CAMPAIGNS.length - 1) {
       // Первый твин art-0 — затухание: он же рисует её видимой с начала сцены
@@ -93,8 +113,30 @@ export function buildDecisiveBattles(scope: HTMLElement, lenis: RefObject<Lenis 
     span('flash', { opacity: 0.25 }, { opacity: 0 }, at + 2, at + 5, false);
   });
 
-  // Выход: ссылка в зал «Война»
+  // Состояние для скринридеров: aria-pressed на кнопках и объявление при смене кампании
+  const buttons = [...scope.querySelectorAll('[data-campaign]')];
+  const live = scope.querySelector('[data-live]');
+  let shown = -1;
+  tl.eventCallback('onUpdate', () => {
+    const now = activeCampaign(tl.progress());
+    if (now === shown) return;
+    shown = now;
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === now)));
+    const c = CAMPAIGNS[now];
+    if (live && c) live.textContent = `Кампания ${now + 1} из ${CAMPAIGNS.length}: ${c.name}`;
+  });
+
+  // Выход: ссылка в зал «Война»; переключатель гаснет — иначе он уезжает вместе с секцией
+  // поверх начала следующей сцены
   span('cta', { opacity: 0, y: 16 }, { opacity: 1, y: 0 }, 92, 100);
+  span('switcher', { opacity: 1 }, { opacity: 0 }, 92, 96);
+  // Погасший переключатель получил фокус с клавиатуры — вернуться к окну, где он виден
+  const switcher = scope.querySelector('[data-part="switcher"]');
+  const showSwitcher = () => {
+    if (tl.progress() > 0.92) scrollToProgress(tl, lenis, 88);
+  };
+  switcher?.addEventListener('focusin', showSwitcher);
+  cleanups.push(() => switcher?.removeEventListener('focusin', showSwitcher));
 
   cleanups.push(revealOnFocus(scope.querySelector('[data-part="cta"]'), tl, lenis));
   return () => cleanups.forEach((off) => off());

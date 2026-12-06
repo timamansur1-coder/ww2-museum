@@ -1,6 +1,7 @@
-import { lazy, Suspense, type ComponentType } from 'react';
+import { lazy, Suspense, useLayoutEffect, type ComponentType } from 'react';
 import { Navigate, Outlet, useLocation, useMatches, type RouteObject } from 'react-router';
 import { PageShell, type HallTheme } from '../components/layout/PageShell';
+import { useMotion } from '../features/motion/MotionProvider';
 import HomePage from '../pages/HomePage';
 import NotFoundPage from '../pages/NotFoundPage';
 import { RouteErrorBoundary } from './ErrorBoundary';
@@ -10,9 +11,7 @@ const NuclearPage = lazy(() => import('../pages/NuclearPage'));
 const HolocaustPage = lazy(() => import('../pages/HolocaustPage'));
 const KyrgyzstanPage = lazy(() => import('../pages/KyrgyzstanPage'));
 const MapPage = lazy(() => import('../pages/MapPage'));
-const TimelinePage = lazy(() => import('../pages/TimelinePage'));
 const FiguresPage = lazy(() => import('../pages/FiguresPage'));
-const ArchivePage = lazy(() => import('../pages/ArchivePage'));
 
 interface RouteHandle {
   theme: HallTheme;
@@ -20,6 +19,16 @@ interface RouteHandle {
 
 function RootLayout() {
   const matches = useMatches();
+  const { pathname, hash } = useLocation();
+  const { lenis } = useMotion();
+  // Новая страница — сверху. С #якорем прокручивает useHashScroll; смена ?query (карта) не сбрасывает.
+  // force: остановленный Lenis (открыт диалог) иначе пропускает scrollTo
+  useLayoutEffect(() => {
+    if (hash) return;
+    if (lenis.current) lenis.current.scrollTo(0, { immediate: true, force: true });
+    else window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- только при смене страницы
+  }, [pathname]);
   const theme = (matches.at(-1)?.handle as RouteHandle | undefined)?.theme ?? 'home';
   return (
     <PageShell theme={theme}>
@@ -36,10 +45,11 @@ function RootLayout() {
   );
 }
 
-/** Старый адрес /sources: ссылки продолжают работать, query и якорь сохраняются. */
-function LegacySourcesRedirect() {
+// F5-03: хронология объединена с картой. Старые ссылки /timeline?year=&event= ведут в /map
+// с тем же query и якорем (/map понимает ?year= и ?event=).
+function TimelineRedirect() {
   const { search, hash } = useLocation();
-  return <Navigate to={{ pathname: '/archive', search, hash }} replace />;
+  return <Navigate to={{ pathname: '/map', search, hash }} replace />;
 }
 
 const hall = (path: string, theme: HallTheme, Page: ComponentType): RouteObject => ({
@@ -59,10 +69,11 @@ export const routes: RouteObject[] = [
       hall('holocaust', 'holocaust', HolocaustPage),
       hall('kyrgyzstan', 'kyrgyzstan', KyrgyzstanPage),
       hall('map', 'map', MapPage),
-      hall('timeline', 'timeline', TimelinePage),
+      { path: 'timeline', element: <TimelineRedirect /> },
       hall('figures', 'figures', FiguresPage),
-      hall('archive', 'archive', ArchivePage),
-      { path: 'sources', element: <LegacySourcesRedirect /> },
+      // Отдельного архива больше нет (F5-01): источники — внизу каждой страницы; старые ссылки ведут на главную
+      { path: 'archive', element: <Navigate to="/" replace /> },
+      { path: 'sources', element: <Navigate to="/" replace /> },
       { path: '*', element: <NotFoundPage />, handle: { theme: 'home' } satisfies RouteHandle },
     ],
   },

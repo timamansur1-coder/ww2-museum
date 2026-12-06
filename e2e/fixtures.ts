@@ -19,14 +19,24 @@ export const test = base.extend<{ pageErrors: string[] }>({
 export { expect };
 
 export const ROUTES = [
-  { path: '/', theme: 'home', h1: 'Вторая мировая война 1939–1945' },
+  { path: '/', theme: 'home', h1: 'World War II — Digital Museum 1939–1945' },
   { path: '/war', theme: 'war', h1: 'Война 1939–1945: основное' },
   { path: '/nuclear', theme: 'nuclear', h1: 'Ядерный проект' },
-  { path: '/holocaust', theme: 'holocaust', h1: 'Холокост и гражданское население' },
+  { path: '/holocaust', theme: 'holocaust', h1: 'Холокост' },
   { path: '/kyrgyzstan', theme: 'kyrgyzstan', h1: 'Кыргызстан в годы войны' },
-  { path: '/map', theme: 'map', h1: 'Интерактивная карта' },
-  { path: '/timeline', theme: 'timeline', h1: 'Хронология' },
+  { path: '/map', theme: 'map', h1: 'Карта и хронология' },
   { path: '/figures', theme: 'figures', h1: 'Личности' },
-  { path: '/archive', theme: 'archive', h1: 'Архив и источники' },
   { path: '/no-such-hall', theme: 'home', h1: 'Такого зала нет' },
+] as const;
+
+// Опубликованные личности зала «Кыргызстан» (F5-01; Таранчиев — с F5-02, по Указу УП-1906)
+export const KYRGYZ_PUBLISHED = [
+  'Чолпонбай Тулебердиев',
+  'Дайыр Асанов',
+  'Иван Васильевич Панфилов',
+  'Дуйшенкул Шопоков',
+  'Евдокия Борисовна Пасько',
+  'Исмаилбек Таранчиев',
+  'Калыйнур Усенбеков',
+  'Токтогон Алтыбасарова',
 ] as const;

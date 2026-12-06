@@ -150,3 +150,95 @@
   text-transform: uppercase;
   color: var(--color-text-meta);
 }
+
+/* «Источники и архивные ссылки»: сворачиваемый блок внизу страницы (SourcesPanel) */
+.sources {
+  max-width: var(--page-max);
+  margin: var(--space-section) auto 0;
+  padding: 0 var(--page-gutter) var(--space-7);
+  font-family: var(--font-utility);
+  font-size: var(--fs-caption);
+  color: var(--color-text-meta);
+}
+
+.sourcesSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-line);
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: var(--ls-label);
+  font-size: var(--fs-label);
+  color: var(--color-text-muted);
+}
+
+.sourcesSummary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.sourcesCount {
+  color: var(--color-text-meta);
+}
+
+.sourcesNote {
+  max-width: 65ch;
+  margin: 0 0 var(--space-5);
+}
+
+.sourcesList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 900px) {
+  .sourcesList {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.sourceItem {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  scroll-margin-top: var(--space-9);
+  transition: border-color var(--dur-base) var(--ease-out);
+}
+
+.sourceItem p {
+  margin: 0;
+}
+
+/* Запись, к которой пришли по ссылке «Источник» (#source-<id>) */
+.sourceItem[data-highlight='true'] {
+  border-color: var(--color-text-muted);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.sourceTitle {
+  font-family: var(--font-text);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+
+.sourceTitle cite {
+  font-style: normal;
+}
+
+.sourceMeta {
+  overflow-wrap: anywhere;
+}
+
+.sourceItem a {
+  color: var(--color-text-muted);
+}

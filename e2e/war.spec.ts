@@ -14,7 +14,7 @@ const CAMPAIGNS = [
   },
 ] as const;
 
-test('пять кампаний: якорь, три части очерка, FactBox и источники со ссылкой в архив', async ({
+test('пять кампаний: якорь, три части очерка, FactBox и источники со ссылкой на блок источников', async ({
   page,
 }) => {
   await page.goto('/war');
@@ -29,12 +29,12 @@ test('пять кампаний: якорь, три части очерка, Fac
     ]);
     const fact = item.getByRole('complementary', { name: /^Ключевые факты: / });
     await expect(fact).toHaveCount(1);
-    await expect(fact.getByRole('link').first()).toHaveAttribute('href', /^\/archive#source-/);
+    await expect(fact.getByRole('link').first()).toHaveAttribute('href', /^\/war#source-/);
     const hrefs = await item
       .locator('cite')
       .evaluateAll((els) => els.map((el) => el.closest('a')?.getAttribute('href')));
     expect(hrefs.length, c.id).toBeGreaterThanOrEqual(2);
-    for (const href of hrefs) expect(href, c.id).toMatch(/^\/archive#source-[a-z0-9-]+$/);
+    for (const href of hrefs) expect(href, c.id).toMatch(/^\/war#source-[a-z0-9-]+$/);
     await expect(item.getByRole('link', { name: 'Показать на карте' })).toHaveAttribute(
       'href',
       `/map?event=${c.event}`,
@@ -49,15 +49,20 @@ test('якорь /war#campaign-kursk прокручивает к кампани�
   await expect(kursk).toBeInViewport();
 });
 
-test('источник кампании открывает карточку в архиве', async ({ page }) => {
+test('источник кампании раскрывает блок источников зала и подсвечивает запись', async ({
+  page,
+}) => {
   await page.goto('/war#campaign-stalingrad');
   await page
     .locator('#campaign-stalingrad')
     .getByRole('link', { name: /Сталинградская битва/ })
     .first()
     .click();
-  await expect(page).toHaveURL('/archive#source-bse-stalingrad-battle');
-  await expect(page.locator('#source-bse-stalingrad-battle')).toBeVisible();
+  await expect(page).toHaveURL('/war#source-bse-stalingrad-battle');
+  await expect(page.locator('details#sources')).toHaveAttribute('open', '');
+  const item = page.locator('#source-bse-stalingrad-battle');
+  await expect(item).toBeInViewport();
+  await expect(item).toHaveAttribute('data-highlight', 'true');
 });
 
 test('«Показать на карте» открывает событие на карте', async ({ page }) => {

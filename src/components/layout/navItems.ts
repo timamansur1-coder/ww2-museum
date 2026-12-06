@@ -4,8 +4,6 @@ export const NAV_ITEMS = [
   { href: '/nuclear', label: 'Ядерный проект' },
   { href: '/holocaust', label: 'Холокост' },
   { href: '/kyrgyzstan', label: 'Кыргызстан' },
-  { href: '/map', label: 'Карта' },
-  { href: '/timeline', label: 'Хронология' },
+  { href: '/map', label: 'Карта и хронология' },
   { href: '/figures', label: 'Личности' },
-  { href: '/archive', label: 'Архив и источники' },
 ] as const;
